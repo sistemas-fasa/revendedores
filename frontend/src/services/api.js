@@ -49,7 +49,10 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const originalRequest = error.config
+    const originalRequest = error.config || {}
+    if (!error.config) {
+      return Promise.reject(error)
+    }
 
     let authStore = null
     try {
@@ -60,6 +63,15 @@ api.interceptors.response.use(
     }
 
     if (error.response?.status === 401 && !originalRequest._retry && !originalRequest._skipAuthRefresh) {
+      // No intentar refresh para las propias rutas de autenticación (login/refresh):
+      // un 401 acá significa credenciales inválidas y debe llegar directo al
+      // formulario. Sin este guard, el primer login fallido deja isRefreshing
+      // en true y el segundo intento queda encolado para siempre ("Ingresando...").
+      const requestUrl = originalRequest?.url || ''
+      if (requestUrl.includes('/api/token/') || requestUrl.includes('token/refresh')) {
+        return Promise.reject(error)
+      }
+
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject })
@@ -75,6 +87,7 @@ api.interceptors.response.use(
       const refreshToken = authStore?.refreshToken?.value ?? authStore?.refreshToken
       if (!refreshToken) {
         // No refresh token available - clear auth and redirect to login
+        isRefreshing = false
         await clearAuthAndRedirect(authStore)
         return Promise.reject(error)
       }

@@ -118,12 +118,12 @@ const handleSubmit = async () => {
   error.value = ''
   loading.value = true
   try {
-    await authStore.login(username.value, password.value)
+    await authStore.login(username.value.trim(), password.value)
   } catch (err) {
     if (err.response?.status === 401) {
       error.value = 'Usuario o contraseña incorrectos.'
     } else if (err.response?.status === 409 && err.response?.data?.code === 'activacion_pendiente') {
-      router.push({ name: 'activar-cuenta', query: { codigo: username.value } })
+      router.push({ name: 'activar-cuenta', query: { codigo: username.value.trim() } })
       return
     } else {
       error.value = 'No se pudo conectar con el servidor. Intenta más tarde.'
