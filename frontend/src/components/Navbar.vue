@@ -1,5 +1,5 @@
 <template>
-  <nav class="sticky top-0 z-20 border-b border-gray-200 bg-white">
+  <nav class="relative sticky top-0 z-20 border-b border-gray-200 bg-white">
     <div class="px-4 sm:px-6">
       <div class="flex h-16 items-center justify-between gap-3">
         <button
@@ -55,6 +55,8 @@
         </div>
       </div>
     </div>
+    <!-- Guirnalda navideña: absoluta al pie del navbar, no altera su layout. -->
+    <ChristmasDecor part="topbar" />
   </nav>
 </template>
 
@@ -63,6 +65,7 @@ import { computed, onMounted, ref } from 'vue'
 import Swal from 'sweetalert2'
 import { useAuthStore } from '@/stores/auth'
 import { cart } from '@/services/cart'
+import ChristmasDecor from '@/components/ChristmasDecor.vue'
 
 const emit = defineEmits(['toggleSidebar'])
 

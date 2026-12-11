@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import SidebarLink from './SidebarLink.vue'
+import ChristmasDecor from './ChristmasDecor.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const props = defineProps({
@@ -75,10 +76,14 @@ onUnmounted(() => {
     ]"
   >
     <div class="flex h-16 items-center border-b px-5">
-      <div>
-        <h1 class="text-lg font-black text-red-700">Portal de clientes</h1>
-        <p class="text-xs text-gray-500">Comprar, revisar y repetir</p>
-      </div>
+      <span class="portal-brand-logo">
+        <div>
+          <h1 class="text-lg font-black text-red-700">Portal de clientes</h1>
+          <p class="text-xs text-gray-500">Comprar, revisar y repetir</p>
+        </div>
+        <!-- Decoración navideña: sólo presentación, con aria-hidden y fuera del flujo. -->
+        <ChristmasDecor part="logo" />
+      </span>
     </div>
 
     <nav class="flex-1 space-y-6 overflow-y-auto px-3 py-5">
