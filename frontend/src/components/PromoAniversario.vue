@@ -193,7 +193,7 @@ const props = defineProps({
   },
   storageKey: {
     type: String,
-    default: 'promo_sorteo_aniversario_2026_oculto',
+    default: 'promo_sorteo_aniversario_2026_v2',
   },
 })
 
