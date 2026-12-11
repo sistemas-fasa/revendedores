@@ -42,11 +42,11 @@ MIRADAS = [
 ]
 
 
-def _runtime(previas=(), executed=None, fail_execute=False):
+def _runtime(previas=(), executed=None, fail_execute=False, miradas=None, pedidos=None):
     def query(sql, params):
         if "FROM api_consultaprecio" in sql:
             assert params[-1] == 2  # min_consultas
-            return list(MIRADAS)
+            return list(MIRADAS if miradas is None else miradas)
         if "MAX(fecha)" in sql:
             assert "`fasa`.`facturas`" in sql and "codigo = 'F'" in sql
             return [("00040", "CAL002", date(2026, 10, 1)),
@@ -55,6 +55,10 @@ def _runtime(previas=(), executed=None, fail_execute=False):
             return [("00040", "03", "PEREZ", date(2026, 11, 1)),
                     ("00040", "05", "OTRO", date(2026, 9, 1)),
                     ("00077", "07", "GOMEZ", date(2026, 11, 14))]
+        if "FROM api_pedido" in sql or "JOIN api_pedidoitem" in sql:
+            assert "CANCELADO" in sql
+            assert "%s" in sql and "IN (" in sql
+            return list([] if pedidos is None else pedidos)
         if "FROM api_ofertaenviada" in sql:
             return list(previas)
         raise AssertionError(sql)
@@ -133,3 +137,88 @@ def test_encolado_fallido_no_marca_enviado(capsys):
     assert encolar_mails_clientes(mails, runtime=_runtime(fail_execute=True), now=END) == 0
     assert "ERROR encolando" in capsys.readouterr().out
     assert "[se le envió mail]" not in format_text(report)
+
+
+def _mirada_portal(numero="00111", cliente="Cliente Portal", clave="ART100",
+                   articulo="ARTICULO 100", cliente_id=50):
+    return (numero, cliente, clave, articulo, 2,
+            datetime(2026, 12, 9, 10, 0), datetime(2026, 12, 9, 12, 0),
+            cliente_id, "portal@ejemplo.com", 1, 10, "")
+
+
+def test_fetch_pedido_posterior_es_conversion():
+    miradas = [_mirada_portal()]
+    pedidos = [(50, "ART100", 37, "PENDIENTE", datetime(2026, 12, 9, 15, 0))]
+    report = fetch_oportunidades(START, END, runtime=_runtime(miradas=miradas, pedidos=pedidos))
+    assert report["no_compro"] == []
+    assert [(i["numero"], i["clave"]) for i in report["compro"]] == [("00111", "ART100")]
+    item = report["compro"][0]
+    assert item["pedido_portal"] == {"id": 37, "estado": "PENDIENTE", "fecha": "2026-12-09"}
+    assert "pidió por el portal (pedido #37, PENDIENTE)" in format_text(report)
+    assert "pidió por el portal (pedido #37, PENDIENTE)" in format_html(report)
+
+
+def test_fetch_pedido_mismo_dia_cuenta_y_elige_mas_reciente():
+    miradas = [_mirada_portal()]
+    pedidos = [
+        (50, "ART100", 37, "PENDIENTE", datetime(2026, 12, 8, 15, 0)),
+        (50, "ART100", 38, "CONFIRMADO", datetime(2026, 12, 9, 15, 0)),
+    ]
+    report = fetch_oportunidades(START, END, runtime=_runtime(miradas=miradas, pedidos=pedidos))
+    assert [(i["numero"], i["clave"]) for i in report["compro"]] == [("00111", "ART100")]
+    assert report["compro"][0]["pedido_portal"] == {
+        "id": 38, "estado": "CONFIRMADO", "fecha": "2026-12-09"}
+
+
+def test_fetch_pedido_cancelado_sigue_en_no_compro():
+    miradas = [_mirada_portal()]
+    pedidos = [(50, "ART100", 38, "CANCELADO", datetime(2026, 12, 9, 15, 0))]
+    report = fetch_oportunidades(START, END, runtime=_runtime(miradas=miradas, pedidos=pedidos))
+    assert [(i["numero"], i["clave"]) for i in report["no_compro"]] == [("00111", "ART100")]
+    assert report["compro"] == []
+    assert report["no_compro"][0]["pedido_portal"] is None
+
+
+def test_fetch_pedido_anterior_sigue_en_no_compro():
+    miradas = [_mirada_portal()]
+    pedidos = [(50, "ART100", 37, "PENDIENTE", datetime(2026, 12, 1, 15, 0))]
+    report = fetch_oportunidades(START, END, runtime=_runtime(miradas=miradas, pedidos=pedidos))
+    assert [(i["numero"], i["clave"]) for i in report["no_compro"]] == [("00111", "ART100")]
+    assert report["compro"] == []
+    assert report["no_compro"][0]["pedido_portal"] == {
+        "id": 37, "estado": "PENDIENTE", "fecha": "2026-12-01"}
+
+
+def test_fetch_pedido_utc_se_convierte_a_fecha_local():
+    # Pedido del 15/11 a las 02:00 UTC es del 14/11 en Argentina.
+    miradas = [("00111", "Cliente Portal", "ART100", "ARTICULO 100", 2,
+                datetime(2026, 11, 15, 13, 0), datetime(2026, 11, 15, 14, 0),
+                50, "portal@ejemplo.com", 1, 10, "")]
+    pedidos = [(50, "ART100", 37, "PENDIENTE", datetime(2026, 11, 15, 2, 0))]
+    report = fetch_oportunidades(START, END, runtime=_runtime(miradas=miradas, pedidos=pedidos))
+    assert [(i["numero"], i["clave"]) for i in report["no_compro"]] == [("00111", "ART100")]
+    assert report["no_compro"][0]["pedido_portal"] == {
+        "id": 37, "estado": "PENDIENTE", "fecha": "2026-11-14"}
+
+
+def test_plan_mails_excluye_articulo_pedido():
+    pedidos = [(10, "CEM001", 37, "PENDIENTE", datetime(2026, 11, 18, 15, 0))]
+    report = fetch_oportunidades(START, END, runtime=_runtime(pedidos=pedidos))
+    assert ("00040", "CEM001") not in {(i["numero"], i["clave"]) for i in report["no_compro"]}
+    mails = plan_mails_clientes(report, runtime=_runtime(), now=END)
+    assert mails == []
+
+
+def test_sin_pares_no_consulta_pedidos_ni_facturas():
+    vistas = []
+
+    def query(sql, params):
+        vistas.append(sql)
+        if "FROM api_consultaprecio" in sql:
+            return []
+        raise AssertionError(f"consulta inesperada sin pares: {sql}")
+
+    report = fetch_oportunidades(START, END, runtime={"query": query})
+    assert report["no_compro"] == [] and report["compro"] == []
+    assert not any("api_pedido" in sql for sql in vistas)
+    assert not any("fasa" in sql for sql in vistas)

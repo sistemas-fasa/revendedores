@@ -253,6 +253,7 @@ def fetch_oportunidades(
     claves = sorted({p["clave"] for p in pares})
     ultima_compra: dict[tuple[str, str], date] = {}
     vendedores: dict[str, str] = {}
+    ultimo_pedido: dict[tuple[int, str], dict[str, Any]] = {}
 
     if numeros:
         facturas = fasa_table("facturas")
@@ -291,19 +292,79 @@ def fetch_oportunidades(
             if label:
                 vendedores[cli] = label
 
+        cliente_ids = sorted({p["cliente_id"] for p in pares})
+        filas_ped = q(
+            "SELECT c.id, pi.articulo_id, p.id, p.estado, p.fecha_creacion "
+            "FROM api_pedido p "
+            "JOIN api_pedidoitem pi ON pi.pedido_id = p.id "
+            "JOIN api_cliente c ON c.user_id = p.user_id "
+            f"WHERE p.estado <> 'CANCELADO' AND c.id IN ({_placeholders(len(cliente_ids))}) "
+            f"AND pi.articulo_id IN ({_placeholders(len(claves))}) "
+            "ORDER BY p.fecha_creacion DESC",
+            (*cliente_ids, *claves),
+        )
+        for cli_id, art_clave, ped_id, estado, fecha_cre in filas_ped:
+            if str(estado or "").strip().upper() == "CANCELADO":
+                continue
+            fecha_local = _to_local_date(fecha_cre)
+            if fecha_local is None:
+                continue
+            try:
+                cid = int(cli_id)
+            except (TypeError, ValueError):
+                continue
+            try:
+                pid = int(ped_id)
+            except (TypeError, ValueError):
+                continue
+            key_ped = (cid, str(art_clave or "").strip())
+            if isinstance(fecha_cre, datetime):
+                comp = fecha_cre if fecha_cre.tzinfo else fecha_cre.replace(tzinfo=UTC)
+            else:
+                comp = datetime(fecha_local.year, fecha_local.month,
+                                fecha_local.day, tzinfo=UTC)
+            prev = ultimo_pedido.get(key_ped)
+            if prev is None or comp > prev["_comp"]:
+                ultimo_pedido[key_ped] = {
+                    "id": pid,
+                    "estado": str(estado or "").strip(),
+                    "fecha": fecha_local,
+                    "_comp": comp,
+                }
+
     hoy = end.astimezone(LOCAL_TZ).date()
     no_compro: list[dict[str, Any]] = []
     compro: list[dict[str, Any]] = []
     for p in pares:
         ult = ultima_compra.get((p["numero"], p["clave"]))
+        ped = ultimo_pedido.get((p["cliente_id"], p["clave"]))
+        if ped is not None:
+            pedido_portal: dict[str, Any] | None = {
+                "id": ped["id"],
+                "estado": ped["estado"],
+                "fecha": ped["fecha"].isoformat(),
+            }
+            pedido_fecha: date | None = ped["fecha"]
+        else:
+            pedido_portal = None
+            pedido_fecha = None
         item = {
             **p,
             "ultima_consulta": _fmt_dt(p["ultima_consulta"]),
             "ultima_compra": ult.isoformat() if ult else None,
+            "pedido_portal": pedido_portal,
             "dias_sin_comprar": (hoy - ult).days if ult else None,
             "vendedor": vendedores.get(p["numero"], "Sin vendedor"),
         }
-        if ult is not None and p["primera"] is not None and ult >= p["primera"]:
+        compra_por_factura = (
+            ult is not None and p["primera"] is not None and ult >= p["primera"]
+        )
+        compra_por_pedido = (
+            pedido_fecha is not None
+            and p["primera"] is not None
+            and pedido_fecha >= p["primera"]
+        )
+        if compra_por_factura or compra_por_pedido:
             compro.append(item)
         else:
             no_compro.append(item)
@@ -342,6 +403,49 @@ def _historial(item: dict[str, Any]) -> str:
             f"(hace {_cuantos(item['dias_sin_comprar'], 'día', 'días')})")
 
 
+def _pedido_que_convierte(item: dict[str, Any]) -> dict[str, Any] | None:
+    """Pedido del portal que cuenta como compra (>= primera consulta)."""
+    ped = item.get("pedido_portal")
+    if not ped:
+        return None
+    primera = item.get("primera")
+    if primera is None:
+        return None
+    try:
+        fecha_ped = date.fromisoformat(str(ped.get("fecha", ""))[:10])
+    except ValueError:
+        return None
+    if isinstance(primera, datetime):
+        primera_d = _to_local_date(primera)
+    elif isinstance(primera, date):
+        primera_d = primera
+    else:
+        primera_d = _to_local_date(primera)
+    if primera_d is not None and fecha_ped >= primera_d:
+        return ped
+    return None
+
+
+def _detalle_conversion(item: dict[str, Any]) -> str:
+    partes: list[str] = []
+    if item.get("ultima_compra"):
+        partes.append(f"facturado {item['ultima_compra']}")
+    ped = _pedido_que_convierte(item)
+    if ped:
+        partes.append(f"pidió por el portal (pedido #{ped['id']}, {ped['estado']})")
+    if not partes:
+        # Conversión sin detalle conocido (no debería pasar).
+        ped_cualquiera = item.get("pedido_portal")
+        if ped_cualquiera:
+            partes.append(
+                f"pidió por el portal (pedido #{ped_cualquiera['id']}, "
+                f"{ped_cualquiera['estado']})"
+            )
+        else:
+            partes.append("sin dato de compra")
+    return "; ".join(partes)
+
+
 def format_text(report: dict[str, Any]) -> str:
     nc, c = report["no_compro"], report["compro"]
     lines = [
@@ -369,7 +473,7 @@ def format_text(report: dict[str, Any]) -> str:
         for i in c:
             lines.append(
                 f"  - {i['numero']} {i['cliente']}: {i['clave']} {i['articulo']} — "
-                f"facturado {i['ultima_compra']}"
+                f"{_detalle_conversion(i)}"
             )
     return "\n".join(lines) + "\n"
 
@@ -404,7 +508,7 @@ def format_html(report: dict[str, Any]) -> str:
     if report["compro"]:
         conv_rows = "".join(
             f"<li>{esc(i['numero'])} {esc(i['cliente'])}: {esc(i['clave'])} "
-            f"{esc(i['articulo'])} — facturado {esc(i['ultima_compra'])}</li>"
+            f"{esc(i['articulo'])} — {esc(_detalle_conversion(i))}</li>"
             for i in report["compro"]
         )
         conv = f"<h3>✅ Miraron y compraron ({len(report['compro'])})</h3><ul>{conv_rows}</ul>"
