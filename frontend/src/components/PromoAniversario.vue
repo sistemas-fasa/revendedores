@@ -3,7 +3,7 @@
   <template v-if="variant === 'side'">
     <div
       v-if="visible"
-      class="flex items-center gap-2 overflow-hidden rounded-xl border-2 border-[#b50029] bg-[#fffaf0] px-3 py-2 shadow-sm lg:hidden"
+      class="flex items-center gap-2 overflow-hidden rounded-xl border-2 border-[#b50029] bg-[#fffaf0] px-3 py-2 shadow-sm xl:hidden"
     >
       <span class="text-xl leading-none" aria-hidden="true">🎁</span>
       <RouterLink to="/comprobantes" class="min-w-0 flex-1 truncate text-sm font-bold text-[#82001e]">
@@ -22,7 +22,7 @@
     <section
       v-if="visible"
       aria-label="Sorteo mes aniversario"
-      class="hidden overflow-hidden rounded-2xl border-2 border-[#b50029] bg-white shadow-sm lg:block"
+      class="hidden overflow-hidden rounded-2xl border-2 border-[#b50029] bg-white shadow-sm xl:block"
     >
       <div class="relative bg-[#b50029] px-3 py-2.5 text-center text-white">
         <p class="text-[10px] font-bold tracking-[2px] text-[#ffda65]">

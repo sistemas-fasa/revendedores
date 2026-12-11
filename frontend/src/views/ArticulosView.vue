@@ -1185,7 +1185,6 @@ onUnmounted(() => {
           : 'xl:grid-cols-[minmax(0,1fr)_380px]'"
       >
         <div class="min-w-0 space-y-4">
-          <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
             <!-- Barra de búsqueda -->
         <div v-show="!hideSearchDueToDrawer" class="mobile-search-card rounded-lg border border-red-200 bg-white shadow-md sm:!z-[5]" style="z-index:5">
           <div class="mobile-search-head flex flex-col gap-2 border-b border-gray-200 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-3">
@@ -1276,10 +1275,9 @@ onUnmounted(() => {
           </ul>
         </div>
 
-            <aside class="min-w-0 lg:sticky lg:top-4">
-              <PromoAniversario variant="side" />
-            </aside>
-          </div>
+        <div class="xl:hidden">
+          <PromoAniversario variant="side" />
+        </div>
 
         <!-- Botón Filtros (solo móvil) -->
         <button
@@ -1768,7 +1766,12 @@ onUnmounted(() => {
         </div>
         </div>
 
-        <OrderSidebar v-model:collapsed="cartSidebarCollapsed" />
+        <div class="hidden min-w-0 self-start xl:sticky xl:top-4 xl:block">
+          <OrderSidebar v-model:collapsed="cartSidebarCollapsed" />
+          <div v-if="!cartSidebarCollapsed" class="mt-4">
+            <PromoAniversario variant="side" />
+          </div>
+        </div>
       </div>
 
       <QuickLoadPanel
