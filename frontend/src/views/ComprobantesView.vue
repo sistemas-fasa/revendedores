@@ -18,6 +18,8 @@
       </template>
     </PageHeader>
 
+    <PromoAniversario />
+
     <!-- Filtros -->
     <div class="ui-panel p-5">
       <h3 class="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
@@ -334,6 +336,7 @@ import { descargarComprobante, getComprobantesCliente } from '@/services/dashboa
 import DetalleComprobanteModal from '@/components/DetalleComprobanteModal.vue'
 import LoadingState from '@/components/ui/LoadingState.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import PromoAniversario from '@/components/PromoAniversario.vue'
 
 // Estados
 const comprobantes = ref([])

@@ -23,6 +23,8 @@
       </template>
     </PageHeader>
 
+    <PromoAniversario />
+
     <!-- Alerta de Facturas Vencidas/Por Vencer -->
     <transition name="slide-fade">
       <div v-if="!kpisLoading && !kpisError && (kpis.deuda_vencida > 0 || kpis.deuda_por_vencer > 0)" class="space-y-3">
@@ -346,6 +348,7 @@ import { getDashboardKpis } from '../services/dashboard'
 import ComprasPagosChart from '../components/ComprasPagosChart.vue'
 import ActionButton from '@/components/ui/ActionButton.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import PromoAniversario from '@/components/PromoAniversario.vue'
 import api from '@/services/api'
 import { usePermisoDescarga } from '@/services/permisoDescarga'
 

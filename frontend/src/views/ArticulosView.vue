@@ -16,6 +16,7 @@ import ActionButton from '@/components/ui/ActionButton.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import LoadingState from '@/components/ui/LoadingState.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
+import PromoAniversario from '@/components/PromoAniversario.vue'
 
 // Estado del modal de imagen
 const showImageModal = ref(false)
@@ -1184,6 +1185,7 @@ onUnmounted(() => {
           : 'xl:grid-cols-[minmax(0,1fr)_380px]'"
       >
         <div class="min-w-0 space-y-4">
+          <PromoAniversario variant="compact" />
 
 
 
