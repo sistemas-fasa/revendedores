@@ -12,10 +12,12 @@ from api.models import Cliente, FormaPago, Localidades
 
 
 class FakeCursor:
-    """Cursor falso de la base fasa: devuelve filas fijas de emailcliente."""
+    """Cursor falso de la base fasa: responde según la tabla consultada."""
 
-    def __init__(self, rows):
-        self.rows = rows
+    def __init__(self, emailcliente_rows, clientes_rows=()):
+        self.emailcliente_rows = emailcliente_rows
+        self.clientes_rows = clientes_rows
+        self.last_sql = ''
 
     def __enter__(self):
         return self
@@ -24,10 +26,12 @@ class FakeCursor:
         return False
 
     def execute(self, sql, params=None):
-        pass
+        self.last_sql = sql
 
     def fetchall(self):
-        return self.rows
+        if 'emailcliente' in self.last_sql:
+            return self.emailcliente_rows
+        return self.clientes_rows
 
 
 class FakeFasaConnection:
@@ -53,8 +57,9 @@ def _crear_cliente(numero, username, email=''):
 
 
 class BackfillEmailsErpTests(TestCase):
-    def _run(self, rows, *args):
-        conns = {'fasa': FakeFasaConnection(FakeCursor(rows))}
+    def _run(self, rows, *args, **kwargs):
+        clientes_rows = kwargs.pop('clientes_rows', ())
+        conns = {'fasa': FakeFasaConnection(FakeCursor(rows, clientes_rows))}
         out = StringIO()
         with patch.object(backfill_emails_erp, 'connections', conns):
             call_command('backfill_emails_erp', *args, stdout=out)
@@ -105,3 +110,19 @@ class BackfillEmailsErpTests(TestCase):
         self._run([('37877', 'a@mail.com', 11, 1)], '--apply', '--numeros', '37877')
         self.assertEqual(User.objects.get(username='u37877').email, 'a@mail.com')
         self.assertEqual(User.objects.get(username='u37875').email, '')
+
+    def test_fallback_clientes_correo_zona_mas_cliente(self):
+        _crear_cliente('37877', 'u37877')
+        salida = self._run(
+            [], '--apply', clientes_rows=[('37877', 'zona@mail.com')]
+        )
+        self.assertEqual(User.objects.get(username='u37877').email, 'zona@mail.com')
+        self.assertIn('clientes.CORREO', salida)
+
+    def test_emailcliente_gana_a_clientes_correo(self):
+        _crear_cliente('37877', 'u37877')
+        self._run(
+            [('37877', 'ec@mail.com', 10, 1)], '--apply',
+            clientes_rows=[('37877', 'zona@mail.com')],
+        )
+        self.assertEqual(User.objects.get(username='u37877').email, 'ec@mail.com')

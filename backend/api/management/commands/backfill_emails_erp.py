@@ -5,6 +5,8 @@ el email en `auth_user.email` y solo se carga cuando el cliente se activa
 (escribe lo que él mismo declara). La base contable del ERP sí tiene emails en
 `emailcliente(correo)`, con clave `cliente` char(5) igual al `numero_cliente`
 del portal. Se excluyen filas con `baja_news = 1` y correos vacíos/inválidos.
+Segunda fuente: `clientes.CORREO` con clave exacta ZONA+CLIENTE (solo donde
+emailcliente no tenía nada).
 
 Si un cliente tiene varias filas se elige por tipo (`tipocorreo`): PRINCIPAL
 (11) > FACTURA ELECTRONICA (34) > FACTURACION (22) > PARTICULAR (10) >
@@ -13,9 +15,9 @@ CTA.CTE. (1) > resto.
 Solo toca usuarios con email vacío. Nunca pisa un email ya cargado y nunca
 asigna un email que otro usuario ya tenga (se omite y se reporta).
 
-NOTA: `clientes.CORREO` NO se usa como fuente: `clientes.CLIENTE` es varchar(4)
-y colisiona entre clientes distintos (ej. '7877' aparece 4 veces), además de
-estar casi vacío (58 filas). La fuente de verdad es `emailcliente`.
+NOTA: `clientes.CLIENTE` solo (sin ZONA) NO sirve como clave: es varchar(4)
+y colisiona entre clientes distintos (ej. '7877' aparece 4 veces). Siempre se
+usa la clave exacta ZONA+CLIENTE.
 
 Uso:
     python manage.py backfill_emails_erp                      # dry-run: informa
@@ -78,10 +80,14 @@ def _prioridad_tipo(tipo_id):
 
 
 def _cargar_emails_erp(cursor, numeros=None):
-    """Devuelve (por_cliente, alternativas): {codigo: (email, tipo_id)}.
+    """Devuelve (por_cliente, por_correo, alternativas).
 
-    `por_cliente` trae el mejor email por cliente según prioridad de tipo.
-    `alternativas` cuenta emails válidos distintos que quedaron afuera.
+    `por_cliente`: {codigo: (email, fuente)} desde `emailcliente` (clave de
+    5 = numero_cliente del portal), mejor tipo primero.
+    `por_correo`: {codigo: (email, 'clientes.CORREO')} desde la tabla
+    `clientes` con clave exacta ZONA+CLIENTE (solo donde emailcliente no
+    tenía nada).
+    `alternativas`: clientes con más de un email distinto en emailcliente.
     """
     if numeros:
         ph = ','.join(['%s'] * len(numeros))
@@ -107,11 +113,28 @@ def _cargar_emails_erp(cursor, numeros=None):
     alternativas = {}
     for clave, filas in candidatos.items():
         filas.sort(key=lambda f: (_prioridad_tipo(f[1]), f[2]))
-        por_cliente[clave] = (filas[0][0], filas[0][1])
+        por_cliente[clave] = (filas[0][0], f'emailcliente/{_tipo_nombre(filas[0][1])}')
         distintos = {f[0] for f in filas[1:]} - {filas[0][0]}
         if distintos:
             alternativas[clave] = len(distintos)
-    return por_cliente, alternativas
+
+    if numeros:
+        ph = ','.join(['%s'] * len(numeros))
+        cursor.execute(
+            'SELECT CONCAT(ZONA, CLIENTE), CORREO FROM clientes '
+            'WHERE CONCAT(ZONA, CLIENTE) IN (%s)' % ph,
+            numeros,
+        )
+    else:
+        cursor.execute('SELECT CONCAT(ZONA, CLIENTE), CORREO FROM clientes')
+    por_correo = {}
+    for clave, correo in cursor.fetchall():
+        clave = (clave or '').strip()
+        email = _email_valido(correo)
+        if clave and email and clave not in por_cliente:
+            por_correo.setdefault(clave, (email, 'clientes.CORREO'))
+
+    return por_cliente, por_correo, alternativas
 
 
 class Command(BaseCommand):
@@ -171,7 +194,8 @@ class Command(BaseCommand):
         }
 
         with connections['fasa'].cursor() as cursor:
-            por_cliente, alternativas = _cargar_emails_erp(cursor, numeros or None)
+            por_cliente, por_correo, alternativas = _cargar_emails_erp(
+                cursor, numeros or None)
 
         asignados_esta_corrida = set()
         aplicados = []
@@ -180,12 +204,11 @@ class Command(BaseCommand):
 
         for cliente in objetivos:
             numero = cliente.numero_cliente
-            hallado = por_cliente.get(numero)
+            hallado = por_cliente.get(numero) or por_correo.get(numero)
             if not hallado:
                 sin_erp.append((numero, cliente.nombre))
                 continue
-            email, tipo_id = hallado
-            fuente = f'emailcliente/{_tipo_nombre(tipo_id)}'
+            email, fuente = hallado
             if email in existentes or email in asignados_esta_corrida:
                 omitidos.append((numero, cliente.nombre, f'duplicado ({email})'))
                 continue
