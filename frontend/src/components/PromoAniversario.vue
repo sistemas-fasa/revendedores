@@ -10,6 +10,7 @@
         ★ Sorteo aniversario: $1.000.000 · sortea 06/01/2027 →
       </RouterLink>
       <button
+        v-if="closable"
         type="button"
         aria-label="Ocultar promoción del sorteo"
         class="shrink-0 rounded-full px-2 py-1 text-sm leading-none text-[#82001e]/70 hover:bg-[#b50029]/10"
@@ -189,7 +190,7 @@ const props = defineProps({
   },
   closable: {
     type: Boolean,
-    default: true,
+    default: false,
   },
   storageKey: {
     type: String,
