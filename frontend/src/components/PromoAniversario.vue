@@ -1,6 +1,85 @@
 <template>
+  <!-- Variante lateral: tira slim en mobile, tarjeta vertical en desktop -->
+  <template v-if="variant === 'side'">
+    <div
+      v-if="visible"
+      class="flex items-center gap-2 overflow-hidden rounded-xl border-2 border-[#b50029] bg-[#fffaf0] px-3 py-2 shadow-sm lg:hidden"
+    >
+      <span class="text-xl leading-none" aria-hidden="true">🎁</span>
+      <RouterLink to="/comprobantes" class="min-w-0 flex-1 truncate text-sm font-bold text-[#82001e]">
+        ★ Sorteo aniversario: $1.000.000 · sortea 06/01/2027 →
+      </RouterLink>
+      <button
+        type="button"
+        aria-label="Ocultar promoción del sorteo"
+        class="shrink-0 rounded-full px-2 py-1 text-sm leading-none text-[#82001e]/70 hover:bg-[#b50029]/10"
+        @click="dismiss"
+      >
+        ✕
+      </button>
+    </div>
+
+    <section
+      v-if="visible"
+      aria-label="Sorteo mes aniversario"
+      class="hidden overflow-hidden rounded-2xl border-2 border-[#b50029] bg-white shadow-sm lg:block"
+    >
+      <div class="relative bg-[#b50029] px-3 py-2.5 text-center text-white">
+        <p class="text-[10px] font-bold tracking-[2px] text-[#ffda65]">
+          ★ ESTAMOS DE FESTEJO ★
+        </p>
+        <h2 class="mt-0.5 text-base font-bold leading-6">
+          SORTEO MES ANIVERSARIO
+        </h2>
+        <button
+          v-if="closable"
+          type="button"
+          aria-label="Ocultar promoción del sorteo"
+          class="absolute right-1.5 top-1.5 rounded-full px-2 py-1 text-sm leading-none text-white/80 hover:bg-white/10 hover:text-white"
+          @click="dismiss"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="bg-[#fffaf0] px-3 py-4 text-center">
+        <p class="text-3xl leading-none" aria-hidden="true">🎁</p>
+        <p class="mt-1 text-base font-bold leading-6 text-gray-950">
+          ¡Esta factura participa!
+        </p>
+        <p class="mt-0.5 text-xs leading-5 text-gray-600">
+          Sorteamos una orden de compra por
+        </p>
+        <p class="mt-1 text-3xl font-black leading-9 tracking-tight text-[#b50029]">
+          $1.000.000
+        </p>
+
+        <div class="mx-auto mt-2 rounded-lg bg-[#ffda65] px-2 py-1.5">
+          <p class="text-[10px] font-bold tracking-[2px] text-[#5a3210]">
+            FECHA DEL SORTEO
+          </p>
+          <p class="text-xl font-bold leading-7 text-[#82001e]">
+            06/01/2027
+          </p>
+        </div>
+
+        <p class="mt-2 text-xs leading-5 text-gray-600">
+          Participan las facturas emitidas entre el
+          <strong>01/12/2026</strong> y el <strong>24/12/2026</strong>.
+        </p>
+
+        <RouterLink
+          to="/comprobantes"
+          class="mt-3 block rounded-lg bg-[#a40026] px-4 py-2 text-sm font-bold text-white shadow hover:bg-[#82001e]"
+        >
+          Ver mis facturas →
+        </RouterLink>
+      </div>
+    </section>
+  </template>
+
   <section
-    v-if="visible"
+    v-else-if="visible"
     aria-label="Sorteo mes aniversario"
     class="overflow-hidden rounded-2xl border-2 border-[#b50029] bg-white shadow-sm"
   >
@@ -106,7 +185,7 @@ const props = defineProps({
   variant: {
     type: String,
     default: 'full',
-    validator: (v) => ['full', 'compact'].includes(v),
+    validator: (v) => ['full', 'compact', 'side'].includes(v),
   },
   closable: {
     type: Boolean,
