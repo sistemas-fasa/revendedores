@@ -2,15 +2,20 @@
 
 El staff vio la grilla de clientes con la columna Email vacía: el portal guarda
 el email en `auth_user.email` y solo se carga cuando el cliente se activa
-(escribe lo que él mismo declara). La base contable del ERP sí tiene emails:
+(escribe lo que él mismo declara). La base contable del ERP sí tiene emails en
+`emailcliente(correo)`, con clave `cliente` char(5) igual al `numero_cliente`
+del portal. Se excluyen filas con `baja_news = 1` y correos vacíos/inválidos.
 
-  1. `emailcliente(correo)` — clave `cliente` char(5), igual al `numero_cliente`
-     del portal. Se excluyen filas con `baja_news = 1`.
-  2. Fallback `clientes.CORREO` — clave `CLIENTE`, matcheo normalizado
-     (sin ceros a la izquierda).
+Si un cliente tiene varias filas se elige por tipo (`tipocorreo`): PRINCIPAL
+(11) > FACTURA ELECTRONICA (34) > FACTURACION (22) > PARTICULAR (10) >
+CTA.CTE. (1) > resto.
 
 Solo toca usuarios con email vacío. Nunca pisa un email ya cargado y nunca
 asigna un email que otro usuario ya tenga (se omite y se reporta).
+
+NOTA: `clientes.CORREO` NO se usa como fuente: `clientes.CLIENTE` es varchar(4)
+y colisiona entre clientes distintos (ej. '7877' aparece 4 veces), además de
+estar casi vacío (58 filas). La fuente de verdad es `emailcliente`.
 
 Uso:
     python manage.py backfill_emails_erp                      # dry-run: informa
@@ -33,15 +38,24 @@ logger = logging.getLogger('api')
 
 EMAIL_RE = re.compile(r'^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$')
 PLACEHOLDERS = {
-    '', '-', '--', 'n/a', 'na', 'no', 's/d', 's-d', 's d', 'no tiene',
+    '-', '--', 'n/a', 'na', 'no', 's/d', 's-d', 's d', 'no tiene',
     'no posee', 'sin email', 'sin correo', 'sin mail', 'ninguno', 'nd',
 }
 
+# Orden de preferencia de tipocorreo (ver tabla fasa.tipocorreo).
+TIPOS_PRIORIDAD = [11, 34, 22, 10, 1]
+TIPOS_NOMBRE = {
+    1: 'CTA.CTE.', 2: 'VENTAS', 7: 'PEDIDOS', 9: 'ADMINISTRACION',
+    10: 'PARTICULAR', 11: 'PRINCIPAL', 22: 'FACTURACION',
+    32: 'PAGOS', 34: 'FACTURA ELECTRONICA',
+}
 
-def _normalizar_codigo(codigo):
-    """'00040' -> '40'. Para matchear claves ERP de distinto ancho."""
-    texto = (codigo or '').strip()
-    return texto.lstrip('0') or '0'
+
+def _tipo_nombre(tipo_id):
+    try:
+        return TIPOS_NOMBRE.get(int(tipo_id), f'tipo {tipo_id}')
+    except (TypeError, ValueError):
+        return f'tipo {tipo_id}'
 
 
 def _email_valido(raw):
@@ -49,75 +63,61 @@ def _email_valido(raw):
     if raw is None:
         return None
     email = str(raw).strip().lower()
-    if email in PLACEHOLDERS or ' ' in email or len(email) > 254:
+    if not email or email in PLACEHOLDERS or ' ' in email or len(email) > 254:
         return None
     if not EMAIL_RE.match(email):
         return None
     return email
 
 
-def _cargar_emails_erp(cursor, numeros=None):
-    """Devuelve (por_cliente_ec, por_cliente_cl): dicts codigo -> email.
+def _prioridad_tipo(tipo_id):
+    try:
+        return TIPOS_PRIORIDAD.index(int(tipo_id))
+    except (TypeError, ValueError):
+        return len(TIPOS_PRIORIDAD)
 
-    `por_cliente_ec`: de `emailcliente` (clave exacta de 5). Si un cliente
-    tiene varias filas se queda con la primera válida (ordenada por
-    idTipoCorreo) y cuenta cuántas alternativas había.
-    `por_cliente_cl`: de `clientes.CORREO` con clave normalizada (fallback).
+
+def _cargar_emails_erp(cursor, numeros=None):
+    """Devuelve (por_cliente, alternativas): {codigo: (email, tipo_id)}.
+
+    `por_cliente` trae el mejor email por cliente según prioridad de tipo.
+    `alternativas` cuenta emails válidos distintos que quedaron afuera.
     """
-    por_cliente_ec = {}
-    alternativas_ec = {}
     if numeros:
         ph = ','.join(['%s'] * len(numeros))
         cursor.execute(
-            'SELECT cliente, correo FROM emailcliente '
-            'WHERE baja_news = 0 AND cliente IN (%s) '
-            'ORDER BY cliente, idTipoCorreo, idCorreoCliente' % ph,
+            'SELECT cliente, correo, idTipoCorreo, idCorreoCliente '
+            'FROM emailcliente WHERE baja_news = 0 AND cliente IN (%s)' % ph,
             numeros,
         )
     else:
         cursor.execute(
-            'SELECT cliente, correo FROM emailcliente '
-            'WHERE baja_news = 0 '
-            'ORDER BY cliente, idTipoCorreo, idCorreoCliente'
+            'SELECT cliente, correo, idTipoCorreo, idCorreoCliente '
+            'FROM emailcliente WHERE baja_news = 0'
         )
-    for cliente, correo in cursor.fetchall():
+    candidatos = {}
+    for cliente, correo, tipo_id, correo_id in cursor.fetchall():
         clave = (cliente or '').strip()
         email = _email_valido(correo)
-        if clave not in por_cliente_ec and email:
-            por_cliente_ec[clave] = email
-        elif email:
-            alternativas_ec[clave] = alternativas_ec.get(clave, 0) + 1
-
-    por_cliente_cl = {}
-    if numeros:
-        variantes = set()
-        for n in numeros:
-            variantes.add(n)
-            variantes.add(_normalizar_codigo(n))
-        ph = ','.join(['%s'] * len(variantes))
-        cursor.execute(
-            'SELECT CLIENTE, CORREO FROM clientes WHERE CLIENTE IN (%s)' % ph,
-            sorted(variantes),
-        )
-        filas = cursor.fetchall()
-    else:
-        cursor.execute('SELECT CLIENTE, CORREO FROM clientes')
-        filas = cursor.fetchall()
-    for cliente, correo in filas:
-        email = _email_valido(correo)
-        if not email:
+        if not clave or not email:
             continue
-        clave_norm = _normalizar_codigo(cliente)
-        # La primera válida gana; el ERP no debería tener duplicados.
-        por_cliente_cl.setdefault(clave_norm, email)
+        candidatos.setdefault(clave, []).append((email, tipo_id, correo_id or 0))
 
-    return por_cliente_ec, por_cliente_cl, alternativas_ec
+    por_cliente = {}
+    alternativas = {}
+    for clave, filas in candidatos.items():
+        filas.sort(key=lambda f: (_prioridad_tipo(f[1]), f[2]))
+        por_cliente[clave] = (filas[0][0], filas[0][1])
+        distintos = {f[0] for f in filas[1:]} - {filas[0][0]}
+        if distintos:
+            alternativas[clave] = len(distintos)
+    return por_cliente, alternativas
 
 
 class Command(BaseCommand):
     help = (
-        'Completa auth_user.email vacío con el email del ERP (base fasa). '
-        'Sin --apply solo informa.'
+        'Completa auth_user.email vacío con el email del ERP (base fasa, '
+        'tabla emailcliente). Sin --apply solo informa.'
     )
 
     def add_arguments(self, parser):
@@ -171,7 +171,7 @@ class Command(BaseCommand):
         }
 
         with connections['fasa'].cursor() as cursor:
-            por_ec, por_cl, alternativas = _cargar_emails_erp(cursor, numeros or None)
+            por_cliente, alternativas = _cargar_emails_erp(cursor, numeros or None)
 
         asignados_esta_corrida = set()
         aplicados = []
@@ -180,14 +180,12 @@ class Command(BaseCommand):
 
         for cliente in objetivos:
             numero = cliente.numero_cliente
-            email = por_ec.get(numero)
-            fuente = 'emailcliente' if email else None
-            if not email:
-                email = por_cl.get(_normalizar_codigo(numero))
-                fuente = 'clientes.CORREO' if email else None
-            if not email:
+            hallado = por_cliente.get(numero)
+            if not hallado:
                 sin_erp.append((numero, cliente.nombre))
                 continue
+            email, tipo_id = hallado
+            fuente = f'emailcliente/{_tipo_nombre(tipo_id)}'
             if email in existentes or email in asignados_esta_corrida:
                 omitidos.append((numero, cliente.nombre, f'duplicado ({email})'))
                 continue
@@ -209,12 +207,11 @@ class Command(BaseCommand):
         if len(detalle) > tope:
             self.stdout.write(f'  ... y {len(detalle) - tope} mas (usar --todo)')
 
-        multi = {k: v for k, v in alternativas.items() if v}
-        if multi:
+        if alternativas:
             self.stdout.write(self.style.WARNING(
-                f'Clientes con mas de un email en emailcliente: {len(multi)} '
-                f'(se uso el primero por idTipoCorreo). Ej: '
-                + ', '.join(sorted(multi)[:10])
+                f'Clientes con mas de un email distinto en emailcliente: '
+                f'{len(alternativas)} (se uso el de mayor prioridad). Ej: '
+                + ', '.join(sorted(alternativas)[:10])
             ))
 
         self.stdout.write('')
