@@ -44,6 +44,20 @@ def enviar_notificaciones_pedido(pedido_id, destinos=('cliente', 'ventas')):
     observaciones = snapshot.get('observaciones') or 'Sin observaciones'
     resultados = {}
 
+    # Detalle para la versión texto plano (muchos clientes de correo la muestran primero).
+    # Incluye descripción y unidad para que se vea la medida (ej: chapa de 4m).
+    lineas_detalle = []
+    for it in pedido.items.select_related('articulo').all():
+        art = it.articulo
+        desc = (getattr(art, 'descripcion', '') or '').strip()
+        unidad = (getattr(art, 'unidad', '') or '').strip() or '-'
+        parte_desc = f' | {desc}' if desc else ''
+        lineas_detalle.append(
+            f'- {art.nombre} ({art.clave}){parte_desc} | Unidad: {unidad} '
+            f'| Cant: {it.cantidad} | P.Unit: ${it.precio_unitario} | Subtotal: ${it.subtotal}'
+        )
+    detalle = '\n'.join(lineas_detalle) if lineas_detalle else '(sin items)'
+
     for destino in destinos:
         _registrar_intento(pedido, destino)
         try:
@@ -56,7 +70,8 @@ def enviar_notificaciones_pedido(pedido_id, destinos=('cliente', 'ventas')):
                 plain = (
                     f'FASA recibió tu pedido #{pedido.id}. Total estimado: ${pedido.total}. '
                     f'Modalidad: {modalidad}. Condición de pago: {condicion}. '
-                    'No se realizó ningún pago online. Ventas confirmará stock, precio final y condiciones.'
+                    'No se realizó ningún pago online. Ventas confirmará stock, precio final y condiciones.\n'
+                    f'Detalle:\n{detalle}'
                 )
             elif destino == 'ventas':
                 destinatario = settings.EMAIL_RECIPIENT
@@ -67,7 +82,8 @@ def enviar_notificaciones_pedido(pedido_id, destinos=('cliente', 'ventas')):
                 plain = (
                     f'Nuevo pedido #{pedido.id} de {nombre_cliente} (cliente {numero_cliente}). '
                     f'Total estimado: ${pedido.total}. Modalidad: {modalidad}. '
-                    f'Condición: {condicion}. Observaciones: {observaciones}.'
+                    f'Condición: {condicion}. Observaciones: {observaciones}.\n'
+                    f'Detalle:\n{detalle}'
                 )
             else:
                 raise ValueError(f'Destino de notificación desconocido: {destino}')

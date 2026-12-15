@@ -31,7 +31,7 @@
         <thead><tr style="background:#f3f4f6;"><th align="left" style="padding:10px;border-bottom:1px solid #e5e7eb;">Artículo</th><th align="center" style="padding:10px;border-bottom:1px solid #e5e7eb;">Cantidad</th><th align="right" style="padding:10px;border-bottom:1px solid #e5e7eb;">Precio est.</th><th align="right" style="padding:10px;border-bottom:1px solid #e5e7eb;">Subtotal est.</th></tr></thead>
         <tbody>
         {% for item in pedido.items.all %}
-          <tr><td style="padding:10px;border-bottom:1px solid #f1f5f9;">{{ item.articulo.nombre }} ({{ item.articulo.clave }})</td><td align="center" style="padding:10px;border-bottom:1px solid #f1f5f9;">{{ item.cantidad }}</td><td align="right" style="padding:10px;border-bottom:1px solid #f1f5f9;">${{ item.precio_unitario }}</td><td align="right" style="padding:10px;border-bottom:1px solid #f1f5f9;">${{ item.subtotal }}</td></tr>
+          <tr><td style="padding:10px;border-bottom:1px solid #f1f5f9;"><div><strong>{{ item.articulo.nombre }} ({{ item.articulo.clave }})</strong></div>{% if item.articulo.descripcion %}<div style="margin-top:2px;color:#374151;">{{ item.articulo.descripcion }}</div>{% endif %}<div style="margin-top:2px;font-size:12px;color:#6b7280;">Unidad: {% firstof item.articulo.unidad "-" %}</div></td><td align="center" style="padding:10px;border-bottom:1px solid #f1f5f9;">{{ item.cantidad }}</td><td align="right" style="padding:10px;border-bottom:1px solid #f1f5f9;">${{ item.precio_unitario }}</td><td align="right" style="padding:10px;border-bottom:1px solid #f1f5f9;">${{ item.subtotal }}</td></tr>
         {% endfor %}
         </tbody>
       </table>
