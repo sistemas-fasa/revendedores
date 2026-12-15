@@ -659,7 +659,11 @@ class ArticuloViewSet(BaseAppModelViewSet):
 
             # Anotar el queryset para marcar favoritos y destacados de Avenida.
             # Los destacados de Avenida van primero, luego los favoritos del cliente.
-            queryset = Articulos.objects.filter(empresa_id=settings.EMPRESA_ID).annotate(
+            # Solo artículos visibles: el sync horario pone visible='N' a lo que
+            # ya no está activo en VFP (y 'S' al reactivarse), así la baja y el
+            # alta se reflejan solas en la web sin reglas manuales.
+            queryset = Articulos.objects.filter(
+                empresa_id=settings.EMPRESA_ID, visible='S').annotate(
                 is_favorito=Case(
                     When(clave__in=favoritos_claves, then=True),
                     default=False,
@@ -690,7 +694,8 @@ class ArticuloViewSet(BaseAppModelViewSet):
 
         # Para usuarios no autenticados, usar el queryset por defecto y aplicar el filtro si corresponde.
         # Los destacados de Avenida también van primero para anónimos.
-        qs = super().get_queryset().annotate(es_destacado_avenida=Exists(destacados_subq))
+        # Solo visibles (ver comentario en la rama autenticada): N se oculta solo, S reaparece solo.
+        qs = super().get_queryset().filter(visible='S').annotate(es_destacado_avenida=Exists(destacados_subq))
         if discontinuados_q and discontinuados_q.lower() in ['1', 'true', 's']:
             qs = qs.filter(discontinuado='S')
         # Si se solicita sólo ofertas, filtrar por `oferta='S'` y stock>0

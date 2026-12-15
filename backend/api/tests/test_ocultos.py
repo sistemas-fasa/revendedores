@@ -6,12 +6,12 @@ from rest_framework.test import APIClient
 from api.models import Articulos, ArticuloOculto
 
 
-def _articulo(clave, nombre='Producto'):
+def _articulo(clave, nombre='Producto', visible='S'):
     return Articulos.objects.create(
         clave=clave, nombre=nombre, unidad='UN', peso=1,
         pblret1=Decimal('10'), pblrep1=Decimal('20'),
         pblret4=Decimal('10'), pblrep4=Decimal('20'),
-        ultact=date.today(), visible='S', descripcion=nombre,
+        ultact=date.today(), visible=visible, descripcion=nombre,
     )
 
 
@@ -70,3 +70,16 @@ class ArticuloOcultoTests(TestCase):
         self.client.force_authenticate(self.staff)
         self.assertEqual(self.client.delete(f"/api/ocultos/{creado.data['id']}/").status_code, 204)
         self.assertIn('REM0022', self._claves())
+
+    def test_no_visible_no_aparece_y_al_activar_vuelve(self):
+        _articulo('6070082', 'GUIA DE PISO', visible='N')
+        self.assertNotIn('6070082', self._claves())
+        self.client.force_authenticate(self.user)
+        self.assertEqual(self.client.get('/api/articulos/6070082/').status_code, 404)
+        self.client.logout()
+        response = self.client.get('/api/articulos/', {'page_size': 100})
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('6070082', [r['clave'] for r in response.data['results']])
+        # Al reactivarse en VFP (visible='S') reaparece solo, sin tocar ocultos.
+        Articulos.objects.filter(clave='6070082').update(visible='S')
+        self.assertIn('6070082', self._claves())
