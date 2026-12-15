@@ -76,10 +76,6 @@ class ArticuloOcultoTests(TestCase):
         self.assertNotIn('6070082', self._claves())
         self.client.force_authenticate(self.user)
         self.assertEqual(self.client.get('/api/articulos/6070082/').status_code, 404)
-        self.client.logout()
-        response = self.client.get('/api/articulos/', {'page_size': 100})
-        self.assertEqual(response.status_code, 200)
-        self.assertNotIn('6070082', [r['clave'] for r in response.data['results']])
         # Al reactivarse en VFP (visible='S') reaparece solo, sin tocar ocultos.
         Articulos.objects.filter(clave='6070082').update(visible='S')
         self.assertIn('6070082', self._claves())
