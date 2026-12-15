@@ -528,8 +528,8 @@
             <!-- Productos del pedido (resumido) -->
             <div class="border-t pt-4 mb-4">
               <p class="text-sm text-gray-600 mb-2">
-                <strong>{{ pedido.items?.length || 0 }} productos</strong> - 
-                {{ getTotalCantidadPedido(pedido.items) }} artículos
+                <strong>{{ pedido.items?.length || 0 }} {{ (pedido.items?.length || 0) === 1 ? 'línea' : 'líneas' }}</strong> - 
+                {{ getTotalCantidadPedido(pedido.items) }} {{ getTotalCantidadPedido(pedido.items) === 1 ? 'unidad' : 'unidades' }}
               </p>
               <div class="flex flex-wrap gap-2">
                 <span 
@@ -1312,8 +1312,8 @@
                 <tr v-for="item in pedidoEditando?.items || []" :key="item.id" class="border-t">
                   <td class="py-3 px-4">{{ getArticuloNombrePedido(item) }}</td>
                   <td class="py-3 px-4 text-center">{{ item.cantidad }}</td>
-                  <td class="py-3 px-4 text-right">${{ formatCurrency(item.precio) }}</td>
-                  <td class="py-3 px-4 text-right font-medium">${{ formatCurrency(item.cantidad * item.precio) }}</td>
+                  <td class="py-3 px-4 text-right">${{ formatCurrency(item.precio_unitario) }}</td>
+                  <td class="py-3 px-4 text-right font-medium">${{ formatCurrency(item.subtotal) }}</td>
                 </tr>
               </tbody>
               <tfoot class="bg-gray-50 border-t">
@@ -2995,8 +2995,8 @@ export default {
         <tr class="border-b">
           <td class="py-2">${this.getArticuloNombrePedido(item)}</td>
           <td class="py-2 text-center">${item.cantidad}</td>
-          <td class="py-2 text-right">$${this.formatCurrency(item.precio)}</td>
-          <td class="py-2 text-right">$${this.formatCurrency(item.cantidad * item.precio)}</td>
+          <td class="py-2 text-right">$${this.formatCurrency(item.precio_unitario)}</td>
+          <td class="py-2 text-right">$${this.formatCurrency(item.subtotal)}</td>
         </tr>
       `).join('');
 
@@ -3018,12 +3018,12 @@ export default {
               <div>
                 <h4 class="font-semibold mb-2">Información del Cliente</h4>
                 <p><strong>Usuario:</strong> ${pedido.usuario_nombre || pedido.user}</p>
-                <p><strong>Email:</strong> ${pedido.email || 'No disponible'}</p>
+                <p><strong>Email:</strong> ${(pedido.cliente_snapshot && pedido.cliente_snapshot.email) || pedido.email || 'No disponible'}</p>
                 <p><strong>Teléfono:</strong> ${pedido.telefono || 'No disponible'}</p>
               </div>
               <div>
                 <h4 class="font-semibold mb-2">Información del Pedido</h4>
-                <p><strong>Estado:</strong> <span class="${this.getEstadoClasses(pedido.estado)}">${this.getEstadoTexto(pedido.estado)}</span></p>
+                <p><strong>Estado:</strong> <span class="${this.getEstadoSelectClasses(pedido.estado)}">${pedido.estado}</span></p>
                 <p><strong>Fecha:</strong> ${this.formatDate(pedido.fecha_creacion)}</p>
                 <p><strong>Total:</strong> <span class="text-lg font-semibold text-green-600">$${this.formatCurrency(pedido.total)}</span></p>
               </div>
