@@ -110,6 +110,24 @@ const routes = [
     meta: { requiresAuth: true, requiresStaff: true }
   },
   {
+    path: '/staff/pedidos',
+    name: 'staff-pedidos',
+    component: () => import('@/views/staff/StaffPedidosView.vue'),
+    meta: { requiresAuth: true, requiresStaff: true }
+  },
+  {
+    path: '/staff/clientes',
+    name: 'staff-clientes',
+    component: () => import('@/views/staff/StaffClientesView.vue'),
+    meta: { requiresAuth: true, requiresStaff: true }
+  },
+  {
+    path: '/staff/clientes/:id',
+    name: 'staff-cliente',
+    component: () => import('@/views/staff/StaffClienteView.vue'),
+    meta: { requiresAuth: true, requiresStaff: true }
+  },
+  {
     path: '/',
     redirect: '/productos'
   }

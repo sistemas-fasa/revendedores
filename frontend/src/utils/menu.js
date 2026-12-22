@@ -10,6 +10,8 @@ export const menuPrincipal = [
 // Enlaces de administración (solo staff): los mismos del menú lateral
 // anterior más el resumen de cuenta.
 export const menuAdministracion = [
+  { to: '/staff/pedidos', icon: 'fa-receipt', label: 'Pedidos' },
+  { to: '/staff/clientes', icon: 'fa-users', label: 'Clientes' },
   { to: '/dashboard', icon: 'fa-chart-pie', label: 'Resumen de cuenta' },
   { to: '/staff-dashboard', icon: 'fa-chart-line', label: 'Panel de Staff' },
   { to: '/staff/destacados', icon: 'fa-star', label: 'Destacados Avenida' },
@@ -35,6 +37,9 @@ export const seccionActiva = (path) => {
   if (p === '/productos' || p === '/carrito' || p === '/revisar-pedido') return 'comprar'
   if (p === '/pedidos' || p === '/pedido-confirmado' || p.startsWith('/pedido-confirmado/')) return 'pedidos'
   if (p === '/comprobantes' || p === '/profile') return 'cuenta'
+  // Ficha del cliente: /staff/clientes/12 también es Administración.
+  if (p === '/staff/clientes' || p.startsWith('/staff/clientes/')) return 'administracion'
+  if (p === '/staff/pedidos' || p.startsWith('/staff/pedidos/')) return 'administracion'
   if (menuAdministracion.some((item) => item.to === p)) return 'administracion'
   return null
 }
