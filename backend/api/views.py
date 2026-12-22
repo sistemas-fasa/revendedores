@@ -650,6 +650,8 @@ class ArticuloViewSet(BaseAppModelViewSet):
         # Permitir filtrar por artículos discontinuados mediante query param `discontinuados`
         discontinuados_q = self.request.query_params.get('discontinuados')
         oferta_q = self.request.query_params.get('oferta')
+        favoritos_q = self.request.query_params.get('favoritos')
+        pedidos_antes_q = self.request.query_params.get('pedidos_antes')
 
         destacados_subq = ArticuloDestacado.objects.filter(articulo__clave=OuterRef('clave'))
 
@@ -688,9 +690,31 @@ class ArticuloViewSet(BaseAppModelViewSet):
                     | Q(stock_efectivo__isnull=True, stock__gt=0)
                 )
 
+            # Filtros por actividad del usuario: favoritos y artículos ya
+            # pedidos por el portal. Ambos con Exists (una sola consulta, sin
+            # traer listas a memoria) y solo sobre datos del propio usuario.
+            favoritos_usuario_subq = Favorito.objects.filter(
+                user=user, articulo__clave=OuterRef('clave'))
+            pedidos_usuario_subq = Pedido.objects.filter(
+                user=user, items__articulo__clave=OuterRef('clave'),
+            ).exclude(estado='CANCELADO')
+
+            if favoritos_q and favoritos_q.lower() in ['1', 'true', 's']:
+                queryset = queryset.filter(Exists(favoritos_usuario_subq))
+
+            if pedidos_antes_q and pedidos_antes_q.lower() in ['1', 'true', 's']:
+                # Orden: el pedido más reciente primero; a igual fecha, clave.
+                ultimo_pedido_subq = pedidos_usuario_subq.order_by(
+                    '-fecha_creacion').values('fecha_creacion')[:1]
+                queryset = queryset.annotate(
+                    ultimo_pedido=models.Subquery(
+                        ultimo_pedido_subq, output_field=models.DateTimeField()),
+                ).filter(Exists(pedidos_usuario_subq)).order_by('-ultimo_pedido', 'clave')
+
             queryset = excluir_ocultos(queryset)
-            queryset = queryset.order_by('-es_destacado_avenida', '-is_favorito', 'clave')
-            return queryset
+            if pedidos_antes_q and pedidos_antes_q.lower() in ['1', 'true', 's']:
+                return queryset
+            return queryset.order_by('-es_destacado_avenida', '-is_favorito', 'clave')
 
         # Para usuarios no autenticados, usar el queryset por defecto y aplicar el filtro si corresponde.
         # Los destacados de Avenida también van primero para anónimos.
@@ -704,6 +728,11 @@ class ArticuloViewSet(BaseAppModelViewSet):
                 Q(stock_efectivo__gt=0)
                 | Q(stock_efectivo__isnull=True, stock__gt=0)
             )
+        # Los filtros de favoritos/pedidos necesitan sesión: para anónimos no
+        # deben devolver el catálogo completo por error.
+        if ((favoritos_q and favoritos_q.lower() in ['1', 'true', 's'])
+                or (pedidos_antes_q and pedidos_antes_q.lower() in ['1', 'true', 's'])):
+            qs = qs.none()
         qs = excluir_ocultos(qs)
         return qs.order_by('-es_destacado_avenida', 'clave')
 

@@ -19,6 +19,7 @@ import LoadingState from '@/components/ui/LoadingState.vue'
 import PromoAniversario from '@/components/PromoAniversario.vue'
 import { formatDate } from '@/utils/fechas.js'
 import { etiquetaConConteo } from '@/utils/menu.js'
+import { FILTROS_CATALOGO, filtroActivo, parametrosCatalogo } from '@/utils/filtrosCatalogo.js'
 import { cajasPara, esM2, normalizarCantidad, pasoCantidad, restarPaso, sumarPaso } from '@/utils/cantidades'
 import { useAuthStore } from '@/stores/auth'
 
@@ -90,18 +91,13 @@ let listSeq = 0
 // Detectar si es escritorio
 const isDesktop = ref(window.innerWidth >= 768)
 const route = useRoute()
-const showOnlyDiscontinuados = computed(() => {
-  const q = route?.query?.discontinuados
-  return q === '1' || q === 'true' || q === 'S'
-})
+// Filtros del catálogo: qué parámetros se envían y cuál queda activo.
+// Toda la lógica vive en utils/filtrosCatalogo (pura y con tests).
+const filtrosActivos = computed(() => parametrosCatalogo(route.query))
+const filtroActivoId = computed(() => filtroActivo(route.query))
 
 const router = useRouter()
 // (Se ha eliminado el modal de ofertas: control de sesión y flags ya no son necesarios)
-
-const showOnlyOferta = computed(() => {
-  const q = route?.query?.oferta
-  return q === '1' || q === 'true' || q === 'S'
-})
 
 // Control de debounce
 let searchTimeout = null
@@ -153,11 +149,15 @@ const condicionesTexto = computed(() =>
   `${selectedPaymentLabel.value} · ${entregaImpuestosTexto.value}`
 )
 
-const filtrosCatalogo = computed(() => [
-  { label: 'Todos', to: '/productos', activo: !showOnlyOferta.value && !showOnlyDiscontinuados.value },
-  { label: etiquetaConConteo('Ofertas', authStore.offersCount), to: '/productos?oferta=1', activo: showOnlyOferta.value },
-  { label: etiquetaConConteo('Discontinuados', authStore.discontinuedCount), to: '/productos?discontinuados=1', activo: showOnlyDiscontinuados.value },
-])
+const filtrosCatalogo = computed(() => FILTROS_CATALOGO.map((filtro) => ({
+  ...filtro,
+  label: filtro.id === 'oferta'
+    ? etiquetaConConteo('Ofertas', authStore.offersCount)
+    : filtro.id === 'discontinuados'
+      ? etiquetaConConteo('Discontinuados', authStore.discontinuedCount)
+      : filtro.label,
+  activo: filtro.id === filtroActivoId.value,
+})))
 
 const abrirCondiciones = () => {
   if (isDesktop.value) {
@@ -404,14 +404,9 @@ const fetchArticulos = async () => {
       params.search = searchQuery.value.trim();
     }
 
-    // Si la vista pide solo discontinuados, solicitarlo al backend
-    if (showOnlyDiscontinuados.value) {
-      params.discontinuados = 1
-    }
-
-    if (showOnlyOferta.value) {
-      params.oferta = 1
-    }
+    // Filtros del catálogo (todos, pedidos antes, favoritos, ofertas,
+    // discontinuados): el backend los combina entre sí y con la búsqueda.
+    Object.assign(params, filtrosActivos.value)
 
     const responsePromise = api.get('/api/articulos/', { params, signal, timeout: 30000 });
 
@@ -686,11 +681,20 @@ watch([modalidad, conImpuestos], () => {
   fetchArticulos()
 })
 
-// Si cambia la query `discontinuados`, recargar artículos
-watch(() => route.query.discontinuados, () => {
-  currentPage.value = 1
-  fetchArticulos()
-})
+// Un solo watch para los filtros de la URL: al cambiar de filtro vuelve a la
+// página 1 y hace una única carga (aunque la navegación cambie varios params).
+watch(
+  [
+    () => route.query.pedidos_antes,
+    () => route.query.favoritos,
+    () => route.query.oferta,
+    () => route.query.discontinuados,
+  ],
+  () => {
+    currentPage.value = 1
+    fetchArticulos()
+  }
+)
 
 // Query `buscar`: link directo a un artículo (ej. desde un mail).
 // Sincroniza el input de búsqueda sin pelear con el debounce del usuario.
@@ -701,12 +705,6 @@ watch(() => route.query.buscar, (val) => {
   syncingFromRoute = true
   searchQuery.value = next
   syncingFromRoute = false
-  currentPage.value = 1
-  fetchArticulos()
-})
-
-// Reaccionar cuando cambia la query `oferta`
-watch(() => route.query.oferta, () => {
   currentPage.value = 1
   fetchArticulos()
 })
@@ -764,6 +762,29 @@ const clearSearch = () => {
     router.replace({ path: route.path, query: { ...route.query, buscar: undefined } })
   }
   fetchArticulos()
+}
+
+// Estados vacíos propios de los filtros nuevos (con "Ver todos").
+// Con búsqueda activa se mantiene el mensaje genérico de siempre.
+const estadoVacio = computed(() => {
+  if (searchTerm.value) return null
+  if (filtroActivoId.value === 'favoritos') {
+    return {
+      title: 'Todavía no marcaste favoritos.',
+      description: 'Tocá el corazón de un producto para guardarlo.',
+    }
+  }
+  if (filtroActivoId.value === 'pedidos_antes') {
+    return {
+      title: 'Todavía no hiciste pedidos por el portal.',
+      description: 'Acá vas a ver lo que ya pediste.',
+    }
+  }
+  return null
+})
+
+const verTodos = () => {
+  router.push('/productos')
 }
 
 // Seleccionar sugerencia
@@ -1344,6 +1365,17 @@ onUnmounted(() => {
 
         <!-- Sin resultados -->
         <EmptyState
+          v-else-if="!loading && estadoVacio"
+          :title="estadoVacio.title"
+          :description="estadoVacio.description"
+        >
+          <template #actions>
+            <ActionButton type="button" variant="secondary" @click="verTodos">
+              Ver todos
+            </ActionButton>
+          </template>
+        </EmptyState>
+        <EmptyState
           v-else-if="!loading"
           title="No se encontraron artículos"
           description="Probá con otra clave, limpiá la búsqueda o revisá los filtros activos."
@@ -1757,6 +1789,16 @@ onUnmounted(() => {
 @media (min-width: 768px) {
   .touch-target {
     min-height: 30px;
+  }
+}
+
+/* Celular: los cinco filtros se envuelven (sin scroll horizontal de la
+   página) y el encabezado no supera 260 px de alto a 390 px de ancho. */
+@media (max-width: 480px) {
+  .productos-panel {
+    max-height: 260px;
+    overflow-x: hidden;
+    overflow-y: auto;
   }
 }
 
