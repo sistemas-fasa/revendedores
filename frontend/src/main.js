@@ -5,7 +5,6 @@ import { createPinia } from 'pinia';
 import router from './router';
 import './assets/index.css';
 import './assets/christmas.css';
-import './assets/sticky-product-search.css';
 import './registerServiceWorker' // Importa el registro del service worker
 
 // 🔥 Importa tu toast personalizado

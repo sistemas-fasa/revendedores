@@ -1,9 +1,0 @@
-/*
-  En móvil, con el menú lateral abierto, el acceso flotante al pedido no debe
-  quedar visible por debajo del panel.
-*/
-@media (max-width: 767px) {
-  .sidebar-mobile-open .mobile-order-drawer {
-    display: none !important;
-  }
-}

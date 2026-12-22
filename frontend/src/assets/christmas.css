@@ -7,13 +7,20 @@
    (prefers-reduced-motion), por decisión del usuario.
    ========================================================================== */
 
-/* El gorro cuelga del contenedor de la marca, así acompaña al sidebar
-   expandido, colapsado y al menú móvil sin coordenadas fijas. */
+/* El gorro cuelga del contenedor de la marca, así acompaña a la barra
+   superior en todos los anchos sin coordenadas fijas. */
 .portal-brand-logo {
   position: relative;
   display: inline-flex;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
   align-items: center;
+}
+
+/* El gorro se apoya sobre la esquina derecha de la marca: se le reserva lugar
+   para que "Ferretería Avenida" se lea entera desde 360 px. */
+.portal-brand-logo:has(.christmas-hat) {
+  padding-right: 26px;
 }
 
 .christmas-hat {

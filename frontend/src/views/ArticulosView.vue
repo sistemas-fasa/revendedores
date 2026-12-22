@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onUnmounted, watch, computed, inject } from 'vue'
+import { ref, onMounted, onUnmounted, watch, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/services/api'
 import { usePermisoDescarga } from '@/services/permisoDescarga'
@@ -18,6 +18,10 @@ import EmptyState from '@/components/ui/EmptyState.vue'
 import LoadingState from '@/components/ui/LoadingState.vue'
 import PromoAniversario from '@/components/PromoAniversario.vue'
 import { formatDate } from '@/utils/fechas.js'
+import { etiquetaConConteo } from '@/utils/menu.js'
+import { useAuthStore } from '@/stores/auth'
+
+const authStore = useAuthStore()
 
 // Estado del modal de imagen
 const showImageModal = ref(false)
@@ -84,9 +88,6 @@ let listSeq = 0
 
 // Detectar si es escritorio
 const isDesktop = ref(window.innerWidth >= 768)
-const injectedIsSidebarOpen = inject('isSidebarOpen', ref(false))
-const injectedIsMobile = inject('isMobile', ref(false))
-const hideSearchDueToDrawer = computed(() => injectedIsSidebarOpen.value && injectedIsMobile.value)
 const route = useRoute()
 const showOnlyDiscontinuados = computed(() => {
   const q = route?.query?.discontinuados
@@ -153,8 +154,8 @@ const condicionesTexto = computed(() =>
 
 const filtrosCatalogo = computed(() => [
   { label: 'Todos', to: '/productos', activo: !showOnlyOferta.value && !showOnlyDiscontinuados.value },
-  { label: 'Ofertas', to: '/productos?oferta=1', activo: showOnlyOferta.value },
-  { label: 'Discontinuados', to: '/productos?discontinuados=1', activo: showOnlyDiscontinuados.value },
+  { label: etiquetaConConteo('Ofertas', authStore.offersCount), to: '/productos?oferta=1', activo: showOnlyOferta.value },
+  { label: etiquetaConConteo('Discontinuados', authStore.discontinuedCount), to: '/productos?discontinuados=1', activo: showOnlyDiscontinuados.value },
 ])
 
 const abrirCondiciones = () => {
@@ -1164,7 +1165,7 @@ onUnmounted(() => {
       >
         <div class="min-w-0 space-y-4">
         <!-- Buscador: fijo arriba al desplazar la lista (solo el campo) -->
-        <div v-show="!hideSearchDueToDrawer" class="product-search-sticky sticky top-0 z-10 !mb-2">
+        <div class="product-search-sticky sticky top-0 z-10 !mb-2">
           <div class="ui-panel p-2 sm:p-2.5">
             <div class="relative">
               <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500" aria-hidden="true">
