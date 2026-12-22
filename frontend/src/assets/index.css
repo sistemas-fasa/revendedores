@@ -1,3 +1,4 @@
 @import "tailwindcss" source("..");
 @import '../styles/tokens.css';
 @import '../styles/theme.css';
+@import '../styles/auth.css';
