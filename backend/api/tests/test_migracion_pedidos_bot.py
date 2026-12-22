@@ -4,7 +4,15 @@ from django.test import TransactionTestCase
 
 
 class ReconciliacionMigracionesBotTests(TransactionTestCase):
+    def _migrar_a_la_ultima(self):
+        executor = MigrationExecutor(connection)
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
     def test_conserva_la_tabla_y_los_datos_historicos(self):
+        # Pase lo que pase, dejar la base en la última migración: el teardown
+        # de TransactionTestCase hace flush con los modelos actuales.
+        self.addCleanup(self._migrar_a_la_ultima)
+
         executor = MigrationExecutor(connection)
         before = ('api', '0032_merge_permiso_produccion')
         executor.migrate([before])
@@ -22,6 +30,12 @@ class ReconciliacionMigracionesBotTests(TransactionTestCase):
         latest_apps = executor.loader.project_state([('api', '0033_merge_pedidos_y_bot')]).apps
         self.assertIsNotNone(latest_apps.get_model('api', 'BotConversation'))
         self.assertIsNotNone(latest_apps.get_model('api', 'BotConversationLog')._meta.get_field('conversation'))
+
+        # Los modelos actuales tienen tablas creadas después de 0033
+        # (por ejemplo api_articulodestacado en 0034): migrar a las hojas
+        # actuales antes de usarlos o user.delete() falla con "no such table".
+        self._migrar_a_la_ultima()
+
         from django.contrib.auth.models import User
         from api.models import BotConversation
         user = User.objects.create_user(username='migracion-bot')
