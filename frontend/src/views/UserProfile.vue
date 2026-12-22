@@ -3,13 +3,14 @@
   <div class="flex min-h-screen bg-gray-50 app-canvas-soft overflow-hidden">
 
     <!-- Contenido principal -->
-    <div :class="['flex-1 transition-all duration-300', isSidebarOpen ? 'md:ml-64' : '']">
+    <div class="min-w-0 flex-1">
       
 
       <!-- Contenido del perfil -->
       <main class="flex-1 min-h-0 overflow-y-auto p-6 bg-gray-50 main-content">
 
         <div class="w-full">
+          <AccountTabs class="mb-6" />
           <!-- Tarjeta de perfil -->
           <div class="bg-white backdrop-blur-sm rounded-2xl shadow-lg border border-gray-300 overflow-hidden transition-all hover:shadow-xl">
             <!-- Encabezado -->
@@ -83,7 +84,7 @@
               </div>
 
               <!-- Mensaje de éxito/error -->
-              <div v-if="message" class="p-3 text-sm rounded-lg bg-red-100 text-red-700 border border-red-300">
+              <div v-if="message" class="p-3 text-sm rounded-lg bg-green-100 text-green-800 border border-green-300">
                 {{ message }}
               </div>
               <div v-if="error" class="p-3 text-sm rounded-lg bg-red-50 text-red-700 border border-red-200">
@@ -110,9 +111,10 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, h } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { updateUserInfo } from '../api/user' // Vamos a crear esta función
+import AccountTabs from '@/components/AccountTabs.vue'
 
 // Íconos (puedes agregar más si usas un conjunto)
 const LoadingSpinner = () => h('svg', {
@@ -200,9 +202,9 @@ const updateProfile = async () => {
 
     await updateUserInfo(userData) // Llamada a la API
 
-    // Actualizar el store
+    // Quitar la contraseña ANTES de actualizar el store: no debe quedar en memoria.
+    delete userData.password
     authStore.user = { ...authStore.user, ...userData }
-    delete userData.password // No guardar en el store
 
     message.value = 'Perfil actualizado con éxito.'
     // Limpiar contraseña

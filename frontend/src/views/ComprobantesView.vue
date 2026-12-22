@@ -1,5 +1,6 @@
 <template>
   <div class="ui-page space-y-6">
+    <AccountTabs />
     <PageHeader
       title="Mis comprobantes"
       description="Historial de facturas, pagos y movimientos con filtros para revisar saldos."
@@ -333,6 +334,7 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue'
 import { descargarComprobante, getComprobantesCliente } from '@/services/dashboard'
+import AccountTabs from '@/components/AccountTabs.vue'
 import DetalleComprobanteModal from '@/components/DetalleComprobanteModal.vue'
 import LoadingState from '@/components/ui/LoadingState.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
