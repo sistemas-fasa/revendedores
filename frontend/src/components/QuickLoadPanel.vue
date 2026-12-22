@@ -77,6 +77,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import api from '@/services/api'
 import { cart } from '@/services/cart'
+import { cajasPara, esM2, normalizarCantidad, pasoCantidad } from '@/utils/cantidades'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -98,16 +99,11 @@ const closeButton = ref(null)
 let previouslyFocused = null
 
 const money = (value) => new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value) || 0)
-const isM2 = computed(() => (article.value?.campoa1 || '').toLowerCase() === 'a' && Number(article.value?.mts2) > 0)
-const step = computed(() => isM2.value ? Number(article.value.mts2) : 1)
-const boxes = computed(() => isM2.value ? Math.round(Number(quantity.value) / step.value) : 0)
+const isM2 = computed(() => esM2(article.value))
+const step = computed(() => pasoCantidad(article.value))
+const boxes = computed(() => cajasPara(quantity.value, step.value))
 
-const normalizeQuantity = (value) => {
-  const parsed = Number(value)
-  if (!Number.isFinite(parsed) || parsed <= 0) return step.value
-  if (isM2.value) return Number((Math.max(step.value, Math.ceil(parsed / step.value) * step.value)).toFixed(3))
-  return Math.max(1, parsed)
-}
+const normalizeQuantity = (value) => normalizarCantidad(article.value, value)
 const setQuantity = (value) => { quantity.value = normalizeQuantity(value) }
 
 const focusCode = async () => {
@@ -156,7 +152,7 @@ const resolveArticle = async () => {
     }
 
     article.value = resolved
-    quantity.value = (resolved.campoa1 || '').toLowerCase() === 'a' && Number(resolved.mts2) > 0 ? Number(resolved.mts2) : 1
+    quantity.value = normalizarCantidad(resolved, 1)
     await nextTick()
     quantityInput.value?.focus()
     quantityInput.value?.select?.()
@@ -172,7 +168,7 @@ const addAndContinue = async () => {
   if (!article.value) return
   const amount = normalizeQuantity(quantity.value)
   const existing = cart.items.find(item => item.articulo.clave === article.value.clave)
-  if (existing) cart.updateQuantity(article.value.clave, Number(existing.cantidad) + amount)
+  if (existing) cart.updateQuantity(article.value.clave, normalizarCantidad(article.value, Number(existing.cantidad) + amount))
   else cart.add(article.value, amount)
   emit('added', `${article.value.nombre}: ${amount} agregado al pedido`)
   query.value = ''

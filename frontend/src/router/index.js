@@ -47,7 +47,7 @@ const routes = [
   {
     path: '/revisar-pedido',
     name: 'revisar-pedido',
-    component: () => import('@/views/RevisarPedidoView.vue'),
+    redirect: '/carrito',
     meta: { requiresAuth: true }
   },
   { 

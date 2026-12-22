@@ -68,15 +68,15 @@
                     <button type="button" class="h-9 font-black hover:bg-gray-100" @click="decrement(item)">−</button>
                     <input
                       type="number"
-                      :min="stepFor(item)"
-                      :step="stepFor(item)"
+                      :min="pasoCantidad(item.articulo)"
+                      :step="pasoCantidad(item.articulo)"
                       :value="item.cantidad"
                       class="h-9 w-full border-x border-gray-200 text-center text-sm font-black focus:outline-none"
                       @change="setQuantity(item, $event.target.value)"
                     >
                     <button type="button" class="h-9 font-black hover:bg-gray-100" @click="increment(item)">+</button>
                   </div>
-                  <p v-if="isM2(item)" class="mt-1 text-[11px] font-semibold text-gray-500">{{ boxLabel(item) }}</p>
+                  <p v-if="esM2(item.articulo)" class="mt-1 text-[11px] font-semibold text-gray-500">{{ boxLabel(item) }}</p>
                 </div>
                 <p class="pb-2 text-right text-sm font-black text-gray-950">$ {{ money(item.subtotal) }}</p>
               </div>
@@ -102,7 +102,7 @@
             </div>
 
             <RouterLink
-              to="/revisar-pedido"
+              to="/carrito"
               class="mt-4 flex w-full items-center justify-center rounded-lg bg-red-600 px-4 py-3 text-sm font-black text-white shadow-sm transition hover:bg-red-700"
             >
               Revisar pedido →
@@ -117,6 +117,7 @@
 <script setup>
 import { computed } from 'vue'
 import { cart } from '@/services/cart'
+import { cajasPara, esM2, normalizarCantidad, pasoCantidad, pesoItem, restarPaso, sumarPaso } from '@/utils/cantidades'
 
 const props = defineProps({
   collapsed: { type: Boolean, default: false },
@@ -134,34 +135,17 @@ const money = (value) => new Intl.NumberFormat('es-AR', {
   maximumFractionDigits: 2,
 }).format(Number(value) || 0)
 
-const isM2 = (item) => (item.articulo.campoa1 || '').toLowerCase() === 'a' && Number(item.articulo.mts2) > 0
-const stepFor = (item) => isM2(item) ? Number(item.articulo.mts2) : 1
-
-const normalizeQuantity = (item, value) => {
-  const step = stepFor(item)
-  const parsed = Number(value)
-  if (!Number.isFinite(parsed) || parsed <= 0) return step
-  if (isM2(item)) return Number((Math.max(step, Math.ceil(parsed / step) * step)).toFixed(3))
-  return Math.max(1, parsed)
-}
-
-const setQuantity = (item, value) => cart.updateQuantity(item.articulo.clave, normalizeQuantity(item, value))
-const increment = (item) => setQuantity(item, Number(item.cantidad) + stepFor(item))
-const decrement = (item) => setQuantity(item, Math.max(stepFor(item), Number(item.cantidad) - stepFor(item)))
+const setQuantity = (item, value) => cart.updateQuantity(item.articulo.clave, normalizarCantidad(item.articulo, value))
+const increment = (item) => setQuantity(item, sumarPaso(item.articulo, item.cantidad))
+const decrement = (item) => setQuantity(item, restarPaso(item.articulo, item.cantidad))
 
 const boxLabel = (item) => {
-  const step = stepFor(item)
-  const cajas = Math.round(Number(item.cantidad) / step)
-  return `${cajas} caja${cajas === 1 ? '' : 's'} · ${step} m²/caja`
+  const paso = pasoCantidad(item.articulo)
+  const cajas = cajasPara(item.cantidad, paso)
+  return `${cajas} caja${cajas === 1 ? '' : 's'} · ${paso} m²/caja`
 }
 
-const totalWeight = computed(() => cart.items.reduce((total, item) => {
-  const peso = Number(item.articulo.peso) || 0
-  if (isM2(item)) {
-    return total + ((Number(item.cantidad) / stepFor(item)) * peso)
-  }
-  return total + (Number(item.cantidad) * peso)
-}, 0))
+const totalWeight = computed(() => cart.items.reduce((total, item) => total + pesoItem(item), 0))
 
 const weightLabel = computed(() => new Intl.NumberFormat('es-AR', {
   minimumFractionDigits: 3,
