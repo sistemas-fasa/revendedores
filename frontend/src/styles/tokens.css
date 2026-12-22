@@ -8,38 +8,147 @@
   --color-bg: #f7f8fa;
   --color-surface: #ffffff;
   --color-surface-muted: #f3f4f6;
+  --color-surface-elevated: #ffffff;
   --color-text: #111827;
   --color-text-muted: #6b7280;
   --color-border: #d9dde3;
+  --color-border-field: #d9dde3;
+  --color-text-on-primary: #ffffff;
+  --color-accent: #c81e1e;
+  --color-text-subtle: #64748b;
+  --color-text-strong: #475569;
   --color-success: #047857;
+  --color-success-soft: #dcfce7;
+  --color-success-border: #86efac;
+  --color-success-strong: #166534;
   --color-warning: #b45309;
+  --color-warning-soft: #fef9c3;
+  --color-warning-border: #fde047;
+  --color-warning-strong: #854d0e;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fee2e2;
+  --color-danger-border: #fca5a5;
+  --color-danger-strong: #991b1b;
+  --color-neutral-soft: #f3f4f6;
+  --color-neutral-text: #6b7280;
+  --color-neutral-border: #e5e7eb;
+  --color-brand-tint: #fff7f7;
+  --color-brand-border: #fbd5d5;
+  --color-row-head: #f8fafc;
+  --chart-series-red: #ef4444;
+  --chart-series-blue: #3b82f6;
+  --chart-series-gray: #6b7280;
+  --color-table-head: #f9fafb;
+  --color-table-row-hover: #fafafa;
+  --color-table-border: #eef0f3;
+  /* Colores fijos de componentes convertidos: en claro valen lo mismo que antes. */
+  --color-chart-label: #4b5563;
+  --color-chart-name: #374151;
+  --color-highlight-bg: #fde68a;
+  --color-highlight-text: #7f1d1d;
+  --color-tab-active: #b91c1c;
+  --color-tab-active-soft: #fee2e2;
+  --shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-raised: 0 14px 35px rgba(15, 23, 42, 0.07);
+  --shadow-raised-hover: 0 18px 45px rgba(15, 23, 42, 0.1);
+  --shadow-summary: 0 18px 45px rgba(15, 23, 42, 0.09);
+  --shadow-sticky: 0 10px 24px rgba(15, 23, 42, 0.08);
   --shadow-panel: 0 1px 2px rgba(17, 24, 39, 0.06);
   --radius-md: 8px;
   --space-sm: 8px;
   --space-md: 16px;
   --space-lg: 24px;
+  color-scheme: light;
 }
 
 /*
-  Tema: la app es de tema CLARO, en todos los casos.
+  Temas: oscuro por defecto y claro opcional (selector en la barra superior).
+  El tema se aplica con data-theme en <html>; las pantallas de ingreso se
+  fuerzan a claro mientras se está en ellas.
 
-  Antes había un bloque `@media (prefers-color-scheme: dark)` que cambiaba
-  `--color-bg`, `--color-surface` y `--color-text`. Venía del commit inicial
-  como andamiaje y nunca se completó: la app usa clases de Tailwind fijas
-  (text-gray-950, text-gray-700, ...) en 30 componentes, así que con el sistema
-  del operativo en oscuro los paneles quedaban oscuros y los textos seguian
-  en color oscuro (ilegibles). Peor: las mismas clases se usan tambien sobre
-  fondos blancos, asi que ningun override global las salva.
-
-  Para soportar modo oscuro de verdad hay que reemplazar esas clases fijas por
-  tokens semanticos (--color-text, --color-text-muted, --color-surface-muted,
-  --color-border) y definir la paleta oscura completa. Es un trabajo aparte,
-  no un ajuste de este archivo.
+  Este archivo no va en ninguna capa: define los tokens semánticos que usan
+  las clases .ui-* y los estilos propios de los componentes. Las clases fijas
+  de Tailwind se adaptan en styles/theme.css.
 */
+
+:root[data-theme="dark"] {
+  --color-primary: #d0202e;
+  --color-primary-50: #2a1316;
+  --color-primary-100: #3a171c;
+  --color-primary-600: #d0202e;
+  --color-primary-700: #d0202e;
+  --color-primary-800: #b81827;
+  --color-bg: #15171a;
+  --color-surface: #1d2024;
+  --color-surface-muted: #262a2f;
+  --color-surface-elevated: #262a2f;
+  --color-text: #eceef0;
+  --color-text-muted: #a3aab3;
+  --color-border: #343940;
+  --color-border-field: #6b737d;
+  --color-text-on-primary: #ffffff;
+  --color-accent: #ff8a8f;
+  --color-text-subtle: #a3aab3;
+  --color-text-strong: #c3c9d0;
+  --color-success: #5fd08a;
+  --color-success-soft: #16301f;
+  --color-success-border: #2c5238;
+  --color-success-strong: #86e6a9;
+  --color-warning: #f0b94a;
+  --color-warning-soft: #332711;
+  --color-warning-border: #6b5a1e;
+  --color-warning-strong: #f0b94a;
+  --color-danger: #ff8a8f;
+  --color-danger-soft: #3a171b;
+  --color-danger-border: #6d343b;
+  --color-danger-strong: #ff8a8f;
+  --color-neutral-soft: #262a2f;
+  --color-neutral-text: #a3aab3;
+  --color-neutral-border: #343940;
+  --color-brand-tint: #2a1518;
+  --color-brand-border: #6d343b;
+  --color-row-head: #20242a;
+  --chart-series-red: #f87171;
+  --chart-series-blue: #60a5fa;
+  --chart-series-gray: #9aa2ac;
+  --color-table-head: #262a2f;
+  --color-table-row-hover: #262a2f;
+  --color-table-border: #343940;
+  --color-chart-label: #c3c9d0;
+  --color-chart-name: #d7dbe0;
+  --color-highlight-bg: #3f2f16;
+  --color-highlight-text: #ffb3b6;
+  --color-tab-active: #d0202e;
+  --color-tab-active-soft: #ffe9ea;
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-raised: 0 14px 35px rgba(0, 0, 0, 0.45);
+  --shadow-raised-hover: 0 18px 45px rgba(0, 0, 0, 0.55);
+  --shadow-summary: 0 18px 45px rgba(0, 0, 0, 0.5);
+  --shadow-sticky: 0 10px 24px rgba(0, 0, 0, 0.45);
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
 
 body {
   background: var(--color-bg);
   color: var(--color-text);
+}
+
+/*
+  Fondo de página. En claro deja el mismo gris que había; en oscuro usa el
+  fondo general para que las tarjetas se distingan de la superficie.
+*/
+.app-canvas {
+  background-color: var(--color-gray-100);
+}
+
+.app-canvas-soft {
+  background-color: var(--color-gray-50);
+}
+
+:root[data-theme="dark"] .app-canvas,
+:root[data-theme="dark"] .app-canvas-soft {
+  background-color: var(--color-bg);
 }
 
 .ui-page {
@@ -57,9 +166,9 @@ body {
 
 .ui-field {
   width: 100%;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-border-field);
   border-radius: var(--radius-md);
-  background: #fff;
+  background: var(--color-surface);
   color: var(--color-text);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -82,7 +191,7 @@ body {
 
 .ui-button-primary {
   background: var(--color-primary-700);
-  color: #fff;
+  color: var(--color-text-on-primary);
 }
 
 .ui-button-primary:hover {
@@ -90,7 +199,7 @@ body {
 }
 
 .ui-button-secondary {
-  background: #fff;
+  background: var(--color-surface);
   color: var(--color-text);
   border: 1px solid var(--color-border);
 }
@@ -103,7 +212,7 @@ body {
   overflow-x: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: #fff;
+  background: var(--color-surface);
   box-shadow: var(--shadow-panel);
 }
 
@@ -114,7 +223,7 @@ body {
 }
 
 .ui-table thead {
-  background: #f9fafb;
+  background: var(--color-table-head);
 }
 
 .ui-table th {
@@ -122,7 +231,7 @@ body {
   text-align: left;
   font-size: 0.72rem;
   font-weight: 800;
-  color: #6b7280;
+  color: var(--color-text-muted);
   text-transform: uppercase;
   letter-spacing: 0;
   border-bottom: 1px solid var(--color-border);
@@ -130,10 +239,10 @@ body {
 
 .ui-table td {
   padding: 0.875rem 1rem;
-  border-bottom: 1px solid #eef0f3;
+  border-bottom: 1px solid var(--color-table-border);
   vertical-align: middle;
 }
 
 .ui-table tbody tr:hover {
-  background: #fafafa;
+  background: var(--color-table-row-hover);
 }

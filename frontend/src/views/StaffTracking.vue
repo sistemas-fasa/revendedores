@@ -116,7 +116,7 @@ const loadCampaign = async (page = 1) => {
 
     chartData.value = {
       labels,
-      datasets: [{ label: 'Aperturas', data: counts, backgroundColor: '#ef4444' }]
+      datasets: [{ label: 'Aperturas', data: counts, backgroundColor: 'var(--chart-series-red)' }]
     }
 
     const deviceCounts = kpis.value.device_counts || {}
@@ -129,7 +129,7 @@ const loadCampaign = async (page = 1) => {
           Number(deviceCounts.desktop || 0),
           Number(deviceCounts.unknown || 0),
         ],
-        backgroundColor: ['#ef4444', '#3b82f6', '#6b7280']
+        backgroundColor: ['var(--chart-series-red)', 'var(--chart-series-blue)', 'var(--chart-series-gray)']
       }]
     }
     console.log('chartData prepared (plain):', JSON.parse(JSON.stringify(chartData.value)))

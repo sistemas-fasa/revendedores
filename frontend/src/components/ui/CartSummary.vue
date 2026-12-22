@@ -52,14 +52,14 @@ defineProps({
 
 <style scoped>
 .cart-summary {
-  box-shadow: 0 18px 45px rgba(15, 23, 42, 0.09);
+  box-shadow: var(--shadow-summary);
 }
 
 .cart-summary-total {
-  border: 1px solid #fbd5d5;
+  border: 1px solid var(--color-brand-border);
   background:
-    linear-gradient(135deg, rgba(253, 232, 232, 0.95), rgba(255, 255, 255, 0.8)),
-    #fff;
+    linear-gradient(135deg, color-mix(in srgb, var(--color-primary-100) 95%, transparent), color-mix(in srgb, var(--color-surface) 80%, transparent)),
+    var(--color-surface);
 }
 
 .cart-summary-cta {

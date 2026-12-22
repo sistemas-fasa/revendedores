@@ -2,7 +2,7 @@
   position: sticky;
   top: 0.5rem;
   z-index: 10;
-  background: #fff;
+  background: var(--color-surface);
   isolation: isolate;
 }
 
@@ -11,7 +11,7 @@
   position: absolute;
   inset: auto 0 -0.5rem 0;
   height: 0.5rem;
-  background: linear-gradient(to bottom, rgba(243, 244, 246, 0.92), rgba(243, 244, 246, 0));
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--color-surface-muted) 92%, transparent), transparent);
   pointer-events: none;
 }
 

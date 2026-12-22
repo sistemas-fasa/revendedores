@@ -1,5 +1,5 @@
 <template>
-  <div class="relative flex h-screen flex-col bg-gray-100">
+  <div class="relative flex h-screen flex-col bg-gray-100 app-canvas">
     <Navbar @toggleSidebar="toggleSidebar" />
 
     <div class="flex min-h-0 flex-1 overflow-hidden" :class="{ 'sidebar-mobile-open': isSidebarOpen && isMobile }">
@@ -8,7 +8,7 @@
         @toggle="toggleSidebar"
       />
 
-      <main class="min-w-0 flex-1 overflow-y-auto bg-gray-100 p-4 sm:p-6">
+      <main class="min-w-0 flex-1 overflow-y-auto bg-gray-100 app-canvas p-4 sm:p-6">
         <router-view />
       </main>
     </div>

@@ -1,0 +1,420 @@
+/*
+  Puente de colores entre las clases fijas de Tailwind que usan las vistas
+  (bg-white, text-gray-900, border-gray-200, ...) y los tokens del tema.
+
+  En claro cada rol vale exactamente lo mismo que el color original de Tailwind,
+  así el aspecto no cambia. En oscuro se redefinen los roles por separado: por
+  ejemplo `bg-white` pasa a superficie mientras `text-white` sigue siendo blanco.
+
+  Tailwind v4 resuelve `bg-*` en --background-color-*, `text-*` en
+  --text-color-* y `border-*` en --border-color-* antes de caer a --color-*.
+*/
+
+@theme {
+  /* Blanco: fondo, texto y borde cumplen roles distintos en oscuro. */
+  --background-color-white: var(--color-white);
+  --text-color-white: var(--color-white);
+  --border-color-white: var(--color-white);
+
+  /* Gris */
+  --background-color-gray-50: var(--color-gray-50);
+  --background-color-gray-100: var(--color-gray-100);
+  --background-color-gray-200: var(--color-gray-200);
+  --background-color-gray-300: var(--color-gray-300);
+  --background-color-gray-400: var(--color-gray-400);
+  --background-color-gray-500: var(--color-gray-500);
+  --text-color-gray-200: var(--color-gray-200);
+  --text-color-gray-400: var(--color-gray-400);
+  --text-color-gray-500: var(--color-gray-500);
+  --text-color-gray-600: var(--color-gray-600);
+  --text-color-gray-700: var(--color-gray-700);
+  --text-color-gray-800: var(--color-gray-800);
+  --text-color-gray-900: var(--color-gray-900);
+  --text-color-gray-950: var(--color-gray-950);
+  --border-color-gray-100: var(--color-gray-100);
+  --border-color-gray-200: var(--color-gray-200);
+  --border-color-gray-300: var(--color-gray-300);
+  --border-color-gray-400: var(--color-gray-400);
+  --border-color-gray-900: var(--color-gray-900);
+
+  /* Rojo */
+  --background-color-red-50: var(--color-red-50);
+  --background-color-red-100: var(--color-red-100);
+  --background-color-red-200: var(--color-red-200);
+  --background-color-red-500: var(--color-red-500);
+  --background-color-red-600: var(--color-red-600);
+  --background-color-red-700: var(--color-red-700);
+  --background-color-red-800: var(--color-red-800);
+  --text-color-red-100: var(--color-red-100);
+  --text-color-red-400: var(--color-red-400);
+  --text-color-red-500: var(--color-red-500);
+  --text-color-red-600: var(--color-red-600);
+  --text-color-red-700: var(--color-red-700);
+  --text-color-red-800: var(--color-red-800);
+  --text-color-red-900: var(--color-red-900);
+  --border-color-red-100: var(--color-red-100);
+  --border-color-red-200: var(--color-red-200);
+  --border-color-red-300: var(--color-red-300);
+  --ring-color-red-100: var(--color-red-100);
+  --ring-color-red-200: var(--color-red-200);
+  --ring-color-red-300: var(--color-red-300);
+  --ring-color-red-500: var(--color-red-500);
+  --ring-color-red-600: var(--color-red-600);
+
+  /* Verde */
+  --background-color-green-50: var(--color-green-50);
+  --background-color-green-100: var(--color-green-100);
+  --background-color-green-200: var(--color-green-200);
+  --background-color-green-600: var(--color-green-600);
+  --background-color-green-700: var(--color-green-700);
+  --text-color-green-500: var(--color-green-500);
+  --text-color-green-600: var(--color-green-600);
+  --text-color-green-700: var(--color-green-700);
+  --text-color-green-800: var(--color-green-800);
+  --text-color-green-900: var(--color-green-900);
+  --border-color-green-200: var(--color-green-200);
+  --border-color-green-300: var(--color-green-300);
+  --ring-color-green-500: var(--color-green-500);
+
+  /* Ámbar */
+  --background-color-amber-50: var(--color-amber-50);
+  --background-color-amber-100: var(--color-amber-100);
+  --background-color-amber-200: var(--color-amber-200);
+  --background-color-amber-400: var(--color-amber-400);
+  --text-color-amber-100: var(--color-amber-100);
+  --text-color-amber-600: var(--color-amber-600);
+  --text-color-amber-700: var(--color-amber-700);
+  --text-color-amber-800: var(--color-amber-800);
+  --text-color-amber-900: var(--color-amber-900);
+  --text-color-amber-950: var(--color-amber-950);
+  --border-color-amber-200: var(--color-amber-200);
+  --border-color-amber-300: var(--color-amber-300);
+
+  /* Amarillo */
+  --background-color-yellow-50: var(--color-yellow-50);
+  --background-color-yellow-100: var(--color-yellow-100);
+  --background-color-yellow-200: var(--color-yellow-200);
+  --background-color-yellow-500: var(--color-yellow-500);
+  --background-color-yellow-600: var(--color-yellow-600);
+  --background-color-yellow-700: var(--color-yellow-700);
+  --text-color-yellow-500: var(--color-yellow-500);
+  --text-color-yellow-600: var(--color-yellow-600);
+  --text-color-yellow-700: var(--color-yellow-700);
+  --text-color-yellow-800: var(--color-yellow-800);
+  --text-color-yellow-900: var(--color-yellow-900);
+  --border-color-yellow-200: var(--color-yellow-200);
+  --border-color-yellow-300: var(--color-yellow-300);
+  --ring-color-yellow-500: var(--color-yellow-500);
+
+  /* Azul */
+  --background-color-blue-50: var(--color-blue-50);
+  --background-color-blue-100: var(--color-blue-100);
+  --background-color-blue-200: var(--color-blue-200);
+  --text-color-blue-500: var(--color-blue-500);
+  --text-color-blue-600: var(--color-blue-600);
+  --text-color-blue-800: var(--color-blue-800);
+  --text-color-blue-900: var(--color-blue-900);
+  --text-color-blue-950: var(--color-blue-950);
+  --border-color-blue-100: var(--color-blue-100);
+  --border-color-blue-200: var(--color-blue-200);
+  --ring-color-blue-500: var(--color-blue-500);
+  --ring-color-blue-600: var(--color-blue-600);
+
+  /* Violeta */
+  --background-color-purple-50: var(--color-purple-50);
+  --background-color-purple-100: var(--color-purple-100);
+  --background-color-purple-200: var(--color-purple-200);
+  --text-color-purple-600: var(--color-purple-600);
+  --text-color-purple-800: var(--color-purple-800);
+  --text-color-purple-900: var(--color-purple-900);
+  --border-color-purple-200: var(--color-purple-200);
+  --border-color-purple-300: var(--color-purple-300);
+  --ring-color-purple-500: var(--color-purple-500);
+
+  /* Naranja */
+  --background-color-orange-50: var(--color-orange-50);
+  --background-color-orange-100: var(--color-orange-100);
+  --background-color-orange-200: var(--color-orange-200);
+  --background-color-orange-400: var(--color-orange-400);
+  --text-color-orange-600: var(--color-orange-600);
+  --text-color-orange-800: var(--color-orange-800);
+  --text-color-orange-900: var(--color-orange-900);
+  --border-color-orange-200: var(--color-orange-200);
+  --ring-color-orange-500: var(--color-orange-500);
+
+  /* Índigo y esmeralda */
+  --background-color-indigo-100: var(--color-indigo-100);
+  --text-color-indigo-600: var(--color-indigo-600);
+  --text-color-indigo-800: var(--color-indigo-800);
+  --ring-color-indigo-500: var(--color-indigo-500);
+  --background-color-emerald-50: var(--color-emerald-50);
+
+  /* Anillo gris */
+  --ring-color-gray-200: var(--color-gray-200);
+  --ring-color-gray-500: var(--color-gray-500);
+  --ring-color-gray-900: var(--color-gray-900);
+}
+
+:root[data-theme="dark"] {
+  /* Blanco: el fondo pasa a superficie; texto y borde siguen blancos. */
+  --background-color-white: var(--color-surface);
+
+  /* Gris: fondos grafito, textos claros, bordes oscuros. */
+  --background-color-gray-50: #20242a;
+  --background-color-gray-100: #262a2f;
+  --background-color-gray-200: #2a2f36;
+  --background-color-gray-300: #3a4048;
+  --background-color-gray-400: #4a525c;
+  --background-color-gray-500: #5f6772;
+  --text-color-gray-200: #f2f4f6;
+  --text-color-gray-400: #9aa2ac;
+  --text-color-gray-500: #a3aab3;
+  --text-color-gray-600: #b4bac2;
+  --text-color-gray-700: #c3c9d0;
+  --text-color-gray-800: #d7dbe0;
+  --text-color-gray-900: #eceef0;
+  --text-color-gray-950: #f4f6f8;
+  --border-color-gray-100: #2e333a;
+  --border-color-gray-200: #343940;
+  --border-color-gray-300: #40464e;
+  --border-color-gray-400: #4a525c;
+  --border-color-gray-900: #525a64;
+  --ring-color-gray-200: #a3aab3;
+  --ring-color-gray-500: #a3aab3;
+  --ring-color-gray-900: #eceef0;
+
+  /* Rojo */
+  --background-color-red-50: #2a1518;
+  --background-color-red-100: #35191d;
+  --background-color-red-200: #431e23;
+  --background-color-red-500: #c22121;
+  --background-color-red-600: var(--color-primary);
+  --background-color-red-700: var(--color-primary);
+  --background-color-red-800: var(--color-primary-800);
+  --text-color-red-100: #ffe9ea;
+  --text-color-red-400: #ff9ea3;
+  --text-color-red-500: #ff8a8f;
+  --text-color-red-600: #ff8a8f;
+  --text-color-red-700: #ff8a8f;
+  --text-color-red-800: #ffa0a4;
+  --text-color-red-900: #ffb3b6;
+  --border-color-red-100: #4a2227;
+  --border-color-red-200: #5a2a30;
+  --border-color-red-300: #6d343b;
+  --ring-color-red-100: #ef4444;
+  --ring-color-red-200: #ef4444;
+  --ring-color-red-300: #f87171;
+  --ring-color-red-500: #ef4444;
+  --ring-color-red-600: #dc2626;
+
+  /* Verde */
+  --background-color-green-50: #13251a;
+  --background-color-green-100: #16301f;
+  --background-color-green-200: #1b3a26;
+  --background-color-green-600: #15803d;
+  --background-color-green-700: #166534;
+  --text-color-green-500: #5fd08a;
+  --text-color-green-600: #5fd08a;
+  --text-color-green-700: #6fdd98;
+  --text-color-green-800: #86e6a9;
+  --text-color-green-900: #a0edbb;
+  --border-color-green-200: #274a33;
+  --border-color-green-300: #31573d;
+  --ring-color-green-500: #22c55e;
+
+  /* Ámbar */
+  --background-color-amber-50: #2a2113;
+  --background-color-amber-100: #332814;
+  --background-color-amber-200: #3f2f16;
+  --background-color-amber-400: #92400e;
+  --text-color-amber-100: #ffe6b0;
+  --text-color-amber-600: #f0b94a;
+  --text-color-amber-700: #f3c463;
+  --text-color-amber-800: #f6d27f;
+  --text-color-amber-900: #f8df9f;
+  --text-color-amber-950: #fbe9bc;
+  --border-color-amber-200: #4d3c1b;
+  --border-color-amber-300: #5d4a20;
+
+  /* Amarillo */
+  --background-color-yellow-50: #2a2611;
+  --background-color-yellow-100: #332d13;
+  --background-color-yellow-200: #3f3716;
+  --background-color-yellow-500: #a16207;
+  --background-color-yellow-600: #854d0e;
+  --background-color-yellow-700: #713f12;
+  --text-color-yellow-500: #f0d06a;
+  --text-color-yellow-600: #f0d06a;
+  --text-color-yellow-700: #f2d87f;
+  --text-color-yellow-800: #f5e09a;
+  --text-color-yellow-900: #f8e8b7;
+  --border-color-yellow-200: #4d431b;
+  --border-color-yellow-300: #5d5120;
+  --ring-color-yellow-500: #eab308;
+
+  /* Azul */
+  --background-color-blue-50: #15202c;
+  --background-color-blue-100: #182838;
+  --background-color-blue-200: #1d3145;
+  --text-color-blue-500: #7cb0ff;
+  --text-color-blue-600: #8ab8ff;
+  --text-color-blue-800: #a8ccff;
+  --text-color-blue-900: #bcd8ff;
+  --text-color-blue-950: #cfe4ff;
+  --border-color-blue-100: #24374c;
+  --border-color-blue-200: #2d4660;
+  --ring-color-blue-500: #3b82f6;
+  --ring-color-blue-600: #2563eb;
+
+  /* Violeta */
+  --background-color-purple-50: #221a2e;
+  --background-color-purple-100: #2a2038;
+  --background-color-purple-200: #332743;
+  --text-color-purple-600: #c9a6ff;
+  --text-color-purple-800: #d9c0ff;
+  --text-color-purple-900: #e4d2ff;
+  --border-color-purple-200: #453060;
+  --border-color-purple-300: #513a70;
+  --ring-color-purple-500: #a855f7;
+
+  /* Naranja */
+  --background-color-orange-50: #2b1d12;
+  --background-color-orange-100: #342316;
+  --background-color-orange-200: #402b19;
+  --background-color-orange-400: #9a3412;
+  --text-color-orange-600: #ffab6b;
+  --text-color-orange-800: #ffc08a;
+  --text-color-orange-900: #ffd0a6;
+  --border-color-orange-200: #553a22;
+  --ring-color-orange-500: #f97316;
+
+  /* Índigo y esmeralda */
+  --background-color-indigo-100: #22243d;
+  --text-color-indigo-600: #a5b4fc;
+  --text-color-indigo-800: #c7d2fe;
+  --ring-color-indigo-500: #6366f1;
+  --background-color-emerald-50: #14261f;
+
+  /* Blancos translúcidos sobre fondos de color: siguen siendo blancos. */
+  & [class~="bg-white/20"] {
+    background-color: rgb(255 255 255 / 0.2);
+  }
+  & [class~="bg-white/30"] {
+    background-color: rgb(255 255 255 / 0.3);
+  }
+  & .hover\:bg-white\/10:hover {
+    background-color: rgb(255 255 255 / 0.1);
+  }
+
+  /* Placeholders legibles en campos oscuros. */
+  & ::placeholder {
+    color: var(--color-text-muted);
+    opacity: 1;
+  }
+
+  /* Reglas de foco: el anillo de offset no debe quedar blanco. */
+  & [class*="ring-offset"] {
+    --tw-ring-offset-color: var(--color-surface);
+  }
+}
+
+/* Recuadro de fotos de producto: blanco en los dos temas. */
+.product-photo {
+  background-color: #fff;
+}
+
+/* ApexCharts: ejes, leyendas, títulos y tooltips legibles en oscuro. */
+:root[data-theme="dark"] .apexcharts-xaxis-label,
+:root[data-theme="dark"] .apexcharts-yaxis-label {
+  fill: var(--color-text-muted) !important;
+}
+
+:root[data-theme="dark"] .apexcharts-legend-text {
+  color: var(--color-text-muted) !important;
+}
+
+:root[data-theme="dark"] .apexcharts-title-text,
+:root[data-theme="dark"] .apexcharts-subtitle-text {
+  fill: var(--color-text) !important;
+}
+
+:root[data-theme="dark"] .apexcharts-xaxis-title-text,
+:root[data-theme="dark"] .apexcharts-yaxis-title-text {
+  fill: var(--color-text) !important;
+}
+
+:root[data-theme="dark"] .apexcharts-menu {
+  background: var(--color-surface-elevated) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+:root[data-theme="dark"] .apexcharts-menu-item {
+  color: var(--color-text) !important;
+}
+
+:root[data-theme="dark"] .apexcharts-menu-item:hover,
+:root[data-theme="dark"] .apexcharts-menu-item:focus {
+  background: var(--color-border) !important;
+  color: var(--color-text) !important;
+}
+
+:root[data-theme="dark"] .apexcharts-tooltip {
+  background: var(--color-surface-elevated) !important;
+  border-color: var(--color-border) !important;
+  color: var(--color-text) !important;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.4) !important;
+}
+
+:root[data-theme="dark"] .apexcharts-tooltip-title {
+  background: var(--color-surface) !important;
+  border-color: var(--color-border) !important;
+}
+
+:root[data-theme="dark"] .apexcharts-gridline {
+  stroke: var(--color-border);
+}
+
+/* SweetAlert2: el diálogo acompaña el tema oscuro. */
+:root[data-theme="dark"] .swal2-popup {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+:root[data-theme="dark"] .swal2-title,
+:root[data-theme="dark"] .swal2-html-container,
+:root[data-theme="dark"] .swal2-content,
+:root[data-theme="dark"] .swal2-footer {
+  color: var(--color-text);
+}
+
+:root[data-theme="dark"] .swal2-input,
+:root[data-theme="dark"] .swal2-textarea,
+:root[data-theme="dark"] .swal2-select,
+:root[data-theme="dark"] .swal2-file {
+  background-color: var(--color-surface-elevated);
+  border-color: var(--color-border-field);
+  color: var(--color-text);
+}
+
+:root[data-theme="dark"] .swal2-validation-message {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+:root[data-theme="dark"] .swal2-close {
+  color: var(--color-text-muted);
+}
+
+/*
+  Bordes sin color propio (`border`, `border-b`, `border-t`): Tailwind v4 usa
+  currentColor, que en oscuro deja bordes casi blancos. En la capa base para
+  que cualquier utilidad `border-*` siga ganando.
+*/
+@layer base {
+  :root[data-theme="dark"] *,
+  :root[data-theme="dark"] ::before,
+  :root[data-theme="dark"] ::after {
+    border-color: var(--color-border);
+  }
+}

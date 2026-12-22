@@ -1,6 +1,6 @@
 <!-- UserProfile.vue -->
 <template>
-  <div class="flex min-h-screen bg-gray-50 overflow-hidden">
+  <div class="flex min-h-screen bg-gray-50 app-canvas-soft overflow-hidden">
 
     <!-- Contenido principal -->
     <div :class="['flex-1 transition-all duration-300', isSidebarOpen ? 'md:ml-64' : '']">

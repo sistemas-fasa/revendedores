@@ -53,7 +53,7 @@
               <tr v-for="item in cart.items" :key="item.articulo.clave" class="align-middle hover:bg-gray-50/70">
                 <td class="px-4 py-4">
                   <div class="flex items-center gap-3">
-                    <img class="h-14 w-14 rounded-lg border border-gray-200 bg-white object-contain" :src="item.articulo.imagen || '/placeholder.png'" :alt="item.articulo.nombre">
+                    <img class="h-14 w-14 rounded-lg border border-gray-200 product-photo object-contain" :src="item.articulo.imagen || '/placeholder.png'" :alt="item.articulo.nombre">
                     <div class="min-w-0">
                       <p class="font-semibold text-gray-950">{{ item.articulo.nombre }}</p>
                       <div class="mt-1 flex flex-wrap gap-2 text-xs font-semibold text-gray-600">
@@ -111,7 +111,7 @@
         <div class="space-y-3 lg:hidden">
           <article v-for="item in cart.items" :key="item.articulo.clave" class="cart-mobile-item rounded-lg border border-gray-200 bg-white p-4 shadow-sm">
             <div class="flex gap-3">
-              <img class="h-16 w-16 rounded-lg border border-gray-200 bg-white object-contain" :src="item.articulo.imagen || '/placeholder.png'" :alt="item.articulo.nombre">
+              <img class="h-16 w-16 rounded-lg border border-gray-200 product-photo object-contain" :src="item.articulo.imagen || '/placeholder.png'" :alt="item.articulo.nombre">
               <div class="min-w-0 flex-1">
                 <p class="font-bold text-gray-950">{{ item.articulo.nombre }}</p>
                 <div class="mt-1 flex flex-wrap gap-2 text-xs font-semibold text-gray-600">
@@ -345,14 +345,14 @@ const checkout = () => {
 .cart-review-card,
 .cart-table-card,
 .cart-mobile-item {
-  box-shadow: 0 14px 35px rgba(15, 23, 42, 0.07);
+  box-shadow: var(--shadow-raised);
 }
 
 .cart-review-card {
-  border-left: 5px solid #c81e1e;
+  border-left: 5px solid var(--color-primary-700);
   background:
-    linear-gradient(90deg, rgba(253, 232, 232, 0.8), rgba(255, 255, 255, 0) 46%),
-    #ffffff;
+    linear-gradient(90deg, color-mix(in srgb, var(--color-primary-100) 80%, transparent), transparent 46%),
+    var(--color-surface);
 }
 
 .cart-table-card table {
@@ -360,7 +360,7 @@ const checkout = () => {
 }
 
 .cart-table-card thead tr {
-  background: #f8fafc;
+  background: var(--color-row-head);
 }
 
 .cart-table-card tbody tr {
@@ -368,7 +368,7 @@ const checkout = () => {
 }
 
 .cart-table-card tbody tr:hover {
-  background: #fff7f7;
+  background: var(--color-brand-tint);
 }
 
 .cart-table-card input,
@@ -391,6 +391,6 @@ const checkout = () => {
   position: absolute;
   inset: 0 auto 0 0;
   width: 4px;
-  background: #c81e1e;
+  background: var(--color-primary-700);
 }
 </style>

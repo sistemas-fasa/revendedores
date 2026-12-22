@@ -1,8 +1,6 @@
+@import "tailwindcss" source("..");
 @import '../styles/tokens.css';
-
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import '../styles/theme.css';
 
 /* #34: layout de acción rápida de cards. */
 @layer utilities {

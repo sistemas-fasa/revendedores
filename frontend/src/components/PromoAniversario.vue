@@ -23,7 +23,7 @@
     <section
       v-if="visible"
       aria-label="Sorteo mes aniversario"
-      class="hidden overflow-hidden rounded-2xl border-2 border-[#b50029] bg-white shadow-sm xl:block"
+      class="hidden overflow-hidden rounded-2xl border-2 border-[#b50029] bg-[#fff] shadow-sm xl:block"
     >
       <div class="relative bg-[#b50029] px-3 py-2.5 text-center text-white">
         <p class="text-[10px] font-bold tracking-[2px] text-[#ffda65]">
@@ -45,10 +45,10 @@
 
       <div class="bg-[#fffaf0] px-3 py-4 text-center">
         <p class="text-3xl leading-none" aria-hidden="true">🎁</p>
-        <p class="mt-1 text-base font-bold leading-6 text-gray-950">
+        <p class="mt-1 text-base font-bold leading-6 text-[#030712]">
           ¡Esta factura participa!
         </p>
-        <p class="mt-0.5 text-xs leading-5 text-gray-600">
+        <p class="mt-0.5 text-xs leading-5 text-[#4a5565]">
           Sorteamos una orden de compra por
         </p>
         <p class="mt-1 text-3xl font-black leading-9 tracking-tight text-[#b50029]">
@@ -64,7 +64,7 @@
           </p>
         </div>
 
-        <p class="mt-2 text-xs leading-5 text-gray-600">
+        <p class="mt-2 text-xs leading-5 text-[#4a5565]">
           Participan las facturas emitidas entre el
           <strong>01/12/2026</strong> y el <strong>24/12/2026</strong>.
         </p>
@@ -82,7 +82,7 @@
   <section
     v-else-if="visible"
     aria-label="Sorteo mes aniversario"
-    class="overflow-hidden rounded-2xl border-2 border-[#b50029] bg-white shadow-sm"
+    class="overflow-hidden rounded-2xl border-2 border-[#b50029] bg-[#fff] shadow-sm"
   >
     <!-- Encabezado -->
     <div class="relative bg-[#b50029] px-4 py-3 text-center text-white sm:px-6">
@@ -122,10 +122,10 @@
       >
         🎁
       </p>
-      <p class="mt-1 text-lg font-bold leading-7 text-gray-950">
+      <p class="mt-1 text-lg font-bold leading-7 text-[#030712]">
         ¡Esta factura participa!
       </p>
-      <p class="mt-1 text-sm leading-6 text-gray-600">
+      <p class="mt-1 text-sm leading-6 text-[#4a5565]">
         Sorteamos una orden de compra por
       </p>
       <p
@@ -146,7 +146,7 @@
         </p>
       </div>
 
-      <p class="mt-3 text-sm leading-6 text-gray-600">
+      <p class="mt-3 text-sm leading-6 text-[#4a5565]">
         Participan todas las facturas emitidas<br class="hidden sm:block" />
         entre el <strong>01/12/2026</strong> y el <strong>24/12/2026</strong>.
       </p>
@@ -163,7 +163,7 @@
         </RouterLink>
         <RouterLink
           to="/productos"
-          class="inline-flex items-center justify-center rounded-lg border border-[#a40026] bg-white px-5 py-2.5 text-sm font-bold text-[#a40026] hover:bg-red-50"
+          class="inline-flex items-center justify-center rounded-lg border border-[#a40026] bg-[#fff] px-5 py-2.5 text-sm font-bold text-[#a40026] hover:bg-[#fef2f2]"
         >
           Comprar y participar
         </RouterLink>
