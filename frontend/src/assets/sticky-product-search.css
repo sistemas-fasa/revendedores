@@ -1,25 +1,8 @@
-.mobile-search-card {
-  position: sticky;
-  top: 0.5rem;
-  z-index: 10;
-  background: var(--color-surface);
-  isolation: isolate;
-}
-
-.mobile-search-card::after {
-  content: '';
-  position: absolute;
-  inset: auto 0 -0.5rem 0;
-  height: 0.5rem;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--color-surface-muted) 92%, transparent), transparent);
-  pointer-events: none;
-}
-
+/*
+  En móvil, con el menú lateral abierto, el acceso flotante al pedido no debe
+  quedar visible por debajo del panel.
+*/
 @media (max-width: 767px) {
-  .mobile-search-card {
-    top: 0;
-  }
-  .sidebar-mobile-open .mobile-search-card,
   .sidebar-mobile-open .mobile-order-drawer {
     display: none !important;
   }

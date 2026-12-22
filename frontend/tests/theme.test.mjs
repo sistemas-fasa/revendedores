@@ -274,9 +274,9 @@ test('ApexCharts es legible en oscuro: títulos de eje y menú de descarga', () 
   assert.ok(contrast(hoverText, hoverBackground) >= 4.5, `hover ${hoverText} sobre ${hoverBackground}`)
 })
 
-test('el recuadro de foto de grilla y detalle conserva el gris en claro', () => {
-  const source = fs.readFileSync(path.join(root, 'src/views/ArticulosView.vue'), 'utf8')
-  assert.equal((source.match(/product-photo product-photo-tint/g) || []).length, 2)
+test('el recuadro de foto de la fila de producto conserva el gris en claro', () => {
+  const source = fs.readFileSync(path.join(root, 'src/components/ProductRow.vue'), 'utf8')
+  assert.equal((source.match(/product-photo product-photo-tint/g) || []).length, 1)
   const style = source.slice(source.indexOf('<style scoped>'))
   const light = blockAfter(style, '.product-photo-tint')
   assert.match(light, /background-color:\s*var\(--color-gray-100\)/)
@@ -285,9 +285,9 @@ test('el recuadro de foto de grilla y detalle conserva el gris en claro', () => 
 })
 
 test('"Sin imagen" usa un gris fijo legible sobre el recuadro de foto', () => {
-  const source = fs.readFileSync(path.join(root, 'src/views/ArticulosView.vue'), 'utf8')
+  const source = fs.readFileSync(path.join(root, 'src/components/ProductRow.vue'), 'utf8')
   const labels = [...source.matchAll(/class="([^"]*)"[^>]*>\s*Sin imagen/g)].map((match) => match[1])
-  assert.ok(labels.length >= 2, 'se esperan las variantes de grilla y detalle')
+  assert.ok(labels.length >= 1, 'se espera el recuadro "Sin imagen" de la fila de producto')
 
   for (const classes of labels) {
     const fixed = classes.match(/text-\[(#[0-9a-fA-F]{6})\]/)
