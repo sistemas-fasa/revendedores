@@ -27,11 +27,18 @@ const shoppingItems = computed(() => {
   ]
 })
 
-const accountItems = [
-  { to: '/dashboard', icon: 'fa-chart-pie', label: 'Resumen de cuenta' },
-  { to: '/comprobantes', icon: 'fa-file-invoice', label: 'Comprobantes' },
-  { to: '/profile', icon: 'fa-user', label: 'Perfil' },
-]
+const accountItems = computed(() => {
+  const items = [
+    { to: '/comprobantes', icon: 'fa-file-invoice', label: 'Comprobantes' },
+    { to: '/profile', icon: 'fa-user', label: 'Perfil' },
+  ]
+  // El router manda a los clientes de /dashboard a /productos: el enlace
+  // "Resumen de cuenta" solo tiene sentido para staff.
+  if (isStaff.value) {
+    items.unshift({ to: '/dashboard', icon: 'fa-chart-pie', label: 'Resumen de cuenta' })
+  }
+  return items
+})
 
 const staffItems = computed(() => {
   if (!isStaff.value) return []

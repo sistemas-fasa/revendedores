@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-gray-50 px-4 py-5 font-sans sm:px-6 lg:px-8">
+  <div class="min-h-screen bg-gray-50 app-canvas-soft px-4 py-5 font-sans sm:px-6 lg:px-8">
     <div class="mx-auto max-w-7xl space-y-5">
     <!-- Encabezado -->
     <div class="rounded-lg border border-gray-200 bg-white p-4 shadow-sm sm:p-5">
@@ -3974,27 +3974,27 @@ export default {
   }
   .last-updated {
     font-size: 0.75rem;
-    color: #6b7280;
-    background: #f3f4f6;
+    color: var(--color-text-muted);
+    background: var(--color-surface-muted);
     padding: 0.5rem 0.75rem;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--color-neutral-border);
     border-radius: 8px;
     display: inline-block;
   }
   .staff-metric-card {
     min-height: 112px;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--color-neutral-border);
     border-radius: 8px;
-    background: #fff;
+    background: var(--color-surface);
     padding: 1rem;
     text-align: center;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    box-shadow: var(--shadow-soft);
     transition: border-color 150ms ease, box-shadow 150ms ease;
   }
   .staff-metric-card h3 {
     font-size: 0.8rem;
     font-weight: 700;
-    color: #64748b;
+    color: var(--color-text-subtle);
     text-transform: uppercase;
     letter-spacing: 0;
   }
@@ -4008,17 +4008,17 @@ export default {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--color-neutral-border);
     border-radius: 8px;
-    background: #fff;
+    background: var(--color-surface);
     padding: 0.5rem;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    box-shadow: var(--shadow-soft);
   }
   .staff-tab {
     border-radius: 8px;
     padding: 0.75rem;
     text-align: left;
-    color: #475569;
+    color: var(--color-text-strong);
     transition: background 150ms ease, color 150ms ease, box-shadow 150ms ease;
   }
   .staff-tab span {
@@ -4030,18 +4030,18 @@ export default {
     display: block;
     margin-top: 0.15rem;
     font-size: 0.75rem;
-    color: #64748b;
+    color: var(--color-text-subtle);
   }
   .staff-tab:hover {
-    background: #f8fafc;
+    background: var(--color-row-head);
   }
   .staff-tab-active {
-    background: #b91c1c;
-    color: #fff;
+    background: var(--color-tab-active);
+    color: var(--text-color-white);
     box-shadow: 0 8px 18px rgba(185, 28, 28, 0.16);
   }
   .staff-tab-active small {
-    color: #fee2e2;
+    color: var(--color-tab-active-soft);
   }
   .staff-tab-panel {
     display: grid;
@@ -4051,17 +4051,17 @@ export default {
     grid-template-columns: minmax(0, 1fr);
   }
   .staff-panel {
-    border: 1px solid #e5e7eb;
+    border: 1px solid var(--color-neutral-border);
     border-radius: 8px;
-    background: #fff;
+    background: var(--color-surface);
     padding: 1rem;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    box-shadow: var(--shadow-soft);
   }
   .staff-section-title {
     font-size: 1.1rem;
     line-height: 1.5rem;
     font-weight: 800;
-    color: #111827;
+    color: var(--color-text);
   }
   @media (min-width: 768px) {
     .staff-tabs {

@@ -44,7 +44,7 @@
             <article v-for="item in cart.items" :key="item.articulo.clave" class="p-4">
               <div class="flex gap-3">
                 <img
-                  class="h-12 w-12 flex-shrink-0 rounded-lg border border-gray-200 bg-white object-contain p-1"
+                  class="h-12 w-12 flex-shrink-0 rounded-lg border border-gray-200 product-photo object-contain p-1"
                   :src="item.articulo.imagen || '/placeholder.png'"
                   :alt="item.articulo.nombre"
                 >

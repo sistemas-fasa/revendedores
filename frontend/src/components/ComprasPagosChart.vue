@@ -22,6 +22,69 @@ Chart.register(...registerables)
 
 const canvas = ref(null)
 let chartInstance = null
+let themeObserver = null
+
+const isDarkTheme = () => document.documentElement.dataset.theme === 'dark'
+const chartInk = () => (isDarkTheme() ? '#a3aab3' : '#666666')
+const chartGrid = () => (isDarkTheme() ? '#343940' : 'rgba(0, 0, 0, 0.1)')
+
+const chartOptions = () => {
+  const ink = chartInk()
+  const grid = chartGrid()
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    color: ink,
+    plugins: {
+      legend: {
+        display: true,
+        position: 'top',
+        labels: { color: ink }
+      },
+      tooltip: {
+        callbacks: {
+          label: function(context) {
+            const v = context.parsed.y ?? context.parsed
+            return `${context.dataset.label}: $${new Intl.NumberFormat('es-AR', {minimumFractionDigits:2}).format(v)}`
+          }
+        }
+      }
+    },
+    interaction: {
+      mode: 'index',
+      intersect: false,
+    },
+    scales: {
+      x: {
+        ticks: { color: ink },
+        grid: { color: grid }
+      },
+      y: {
+        beginAtZero: true,
+        ticks: {
+          color: ink,
+          callback: function(value) {
+            return '$' + new Intl.NumberFormat('es-AR', {minimumFractionDigits:0}).format(value)
+          }
+        },
+        grid: { color: grid }
+      }
+    }
+  }
+}
+
+const refreshChartTheme = () => {
+  if (!chartInstance) return
+  const ink = chartInk()
+  const grid = chartGrid()
+  chartInstance.options.color = ink
+  chartInstance.options.plugins.legend.labels.color = ink
+  chartInstance.options.scales.x.ticks.color = ink
+  chartInstance.options.scales.y.ticks.color = ink
+  chartInstance.options.scales.x.grid.color = grid
+  chartInstance.options.scales.y.grid.color = grid
+  chartInstance.update('none')
+}
 
 const buildMonths = (months = 12) => {
   const labels = []
@@ -83,39 +146,14 @@ const prepareChart = (labels, compras, pagos) => {
         }
       ]
     },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: true, position: 'top' },
-        tooltip: {
-          callbacks: {
-            label: function(context) {
-              const v = context.parsed.y ?? context.parsed
-              return `${context.dataset.label}: $${new Intl.NumberFormat('es-AR', {minimumFractionDigits:2}).format(v)}`
-            }
-          }
-        }
-      },
-      interaction: {
-        mode: 'index',
-        intersect: false,
-      },
-      scales: {
-        y: {
-          beginAtZero: true,
-          ticks: {
-            callback: function(value) {
-              return '$' + new Intl.NumberFormat('es-AR', {minimumFractionDigits:0}).format(value)
-            }
-          }
-        }
-      }
-    }
+    options: chartOptions()
   })
 }
 
 onMounted(async () => {
+  themeObserver = new MutationObserver(refreshChartTheme)
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+
   const months = 12
   const labels = buildMonths(months)
   const { desde, hasta } = computeDateRange(months)
@@ -162,6 +200,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  themeObserver?.disconnect()
   if (chartInstance) chartInstance.destroy()
 })
 </script>

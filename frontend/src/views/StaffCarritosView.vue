@@ -1,5 +1,5 @@
 <template>
-  <div class="container mx-auto p-6 bg-gray-50 min-h-screen">
+  <div class="container mx-auto p-6 bg-gray-50 app-canvas-soft min-h-screen">
     <h1 class="text-3xl font-bold mb-6 text-gray-900">Carritos de Clientes</h1>
 
     <div v-if="loading" class="flex justify-center items-center py-20">
@@ -49,7 +49,7 @@
                 <td class="px-4 py-3">
                   <div class="flex items-center">
                     <div class="flex-shrink-0 h-12 w-12">
-                      <img class="h-12 w-12 object-contain rounded" :src="item.articulo.imagen || '/placeholder.png'" :alt="item.articulo.nombre">
+                      <img class="h-12 w-12 object-contain rounded product-photo" :src="item.articulo.imagen || '/placeholder.png'" :alt="item.articulo.nombre">
                     </div>
                     <div class="ml-3">
                       <div class="text-sm font-medium text-gray-900">{{ item.articulo.nombre }}</div>

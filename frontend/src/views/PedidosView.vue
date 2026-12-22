@@ -112,7 +112,7 @@
               <img
                 :src="getArticuloImagen(item)"
                 :alt="getArticuloNombre(item)"
-                class="h-12 w-12 rounded-lg border border-gray-200 bg-white object-contain"
+                class="h-12 w-12 rounded-lg border border-gray-200 product-photo object-contain"
               >
               <div class="min-w-0 flex-1">
                 <p class="truncate text-sm font-bold text-gray-950">{{ getArticuloNombre(item) }}</p>
@@ -217,7 +217,7 @@
                     <td class="px-4 py-4">
                       <div class="flex items-center gap-3">
                         <img
-                          class="h-12 w-12 rounded-lg border border-gray-200 bg-white object-contain"
+                          class="h-12 w-12 rounded-lg border border-gray-200 product-photo object-contain"
                           :src="getArticuloImagen(item)"
                           :alt="getArticuloNombre(item)"
                         >
@@ -475,11 +475,11 @@ onMounted(() => {
 
 .orders-filter-card,
 .order-card {
-  box-shadow: 0 14px 35px rgba(15, 23, 42, 0.07);
+  box-shadow: var(--shadow-raised);
 }
 
 .orders-filter-card {
-  border-left: 5px solid #c81e1e;
+  border-left: 5px solid var(--color-primary-700);
 }
 
 .order-card {
@@ -492,7 +492,7 @@ onMounted(() => {
   position: absolute;
   inset: 0 auto 0 0;
   width: 4px;
-  background: #c81e1e;
+  background: var(--color-primary-700);
 }
 
 .order-card,
@@ -501,10 +501,10 @@ onMounted(() => {
 }
 
 .order-card:hover {
-  box-shadow: 0 18px 45px rgba(15, 23, 42, 0.1);
+  box-shadow: var(--shadow-raised-hover);
 }
 
 .order-item:hover {
-  background: #fff7f7;
+  background: var(--color-brand-tint);
 }
 </style>

@@ -54,8 +54,8 @@ const etiqueta = computed(() => etiquetas[props.estado] || etiquetas.sin_datos)
   background: currentColor;
   flex-shrink: 0;
 }
-.stock-badge--verde { background: #dcfce7; color: #166534; border-color: #86efac; }
-.stock-badge--amarillo { background: #fef9c3; color: #854d0e; border-color: #fde047; }
-.stock-badge--rojo { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
-.stock-badge--sin_datos { background: #f3f4f6; color: #6b7280; border-color: #e5e7eb; }
+.stock-badge--verde { background: var(--color-success-soft); color: var(--color-success-strong); border-color: var(--color-success-border); }
+.stock-badge--amarillo { background: var(--color-warning-soft); color: var(--color-warning-strong); border-color: var(--color-warning-border); }
+.stock-badge--rojo { background: var(--color-danger-soft); color: var(--color-danger-strong); border-color: var(--color-danger-border); }
+.stock-badge--sin_datos { background: var(--color-neutral-soft); color: var(--color-neutral-text); border-color: var(--color-neutral-border); }
 </style>

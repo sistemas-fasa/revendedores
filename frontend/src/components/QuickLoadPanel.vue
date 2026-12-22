@@ -33,7 +33,7 @@
 
         <div v-if="article" class="rounded-xl border border-gray-200 bg-gray-50 p-4">
           <div class="flex gap-3">
-            <img class="h-14 w-14 rounded-lg border border-gray-200 bg-white object-contain p-1" :src="article.imagen || '/placeholder.png'" :alt="article.nombre">
+            <img class="h-14 w-14 rounded-lg border border-gray-200 product-photo object-contain p-1" :src="article.imagen || '/placeholder.png'" :alt="article.nombre">
             <div class="min-w-0 flex-1">
               <p class="font-black text-gray-950">{{ article.nombre }}</p>
               <p class="mt-0.5 text-xs font-semibold text-gray-500">Clave {{ article.clave }} · {{ article.unidad || 'UN' }}</p>

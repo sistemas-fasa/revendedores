@@ -1,5 +1,5 @@
 <template>
-  <div class="container mx-auto p-6 bg-gray-50 min-h-screen">
+  <div class="container mx-auto p-6 bg-gray-50 app-canvas-soft min-h-screen">
     <h1 class="text-3xl font-bold mb-2 text-gray-900">Artículos ocultos</h1>
     <p class="text-gray-600 mb-6">No aparecen en el catálogo ni en el buscador de la web. Por prefijo se oculta la familia entera (ej: REM, COR0).</p>
 

@@ -1,5 +1,5 @@
 <template>
-  <div class="ui-page min-h-screen bg-gray-50 px-4 py-8 sm:px-6">
+  <div class="ui-page min-h-screen bg-gray-50 app-canvas-soft px-4 py-8 sm:px-6">
     <div class="mx-auto max-w-3xl space-y-6">
       <section class="rounded-2xl border border-green-200 bg-white p-6 text-center shadow-sm sm:p-8">
         <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-green-100 text-green-700">

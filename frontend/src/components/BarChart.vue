@@ -73,9 +73,9 @@ export default {
 .chart-area {
   height: 320px;
   padding: 8px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-neutral-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--color-surface);
 }
 
 .bars {
@@ -103,14 +103,14 @@ export default {
 
 .bar-value {
   font-size: 0.75rem;
-  color: #111827;
+  color: var(--color-text);
   margin-bottom: 4px;
 }
 
 .bar-label {
   margin-top: 6px;
   font-size: 0.65rem;
-  color: #4b5563;
+  color: var(--color-chart-label);
   writing-mode: vertical-rl;
   transform: rotate(180deg);
   max-height: 74px;
@@ -118,7 +118,7 @@ export default {
 }
 
 .empty-state {
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 0.95rem;
   padding: 28px 0;
   text-align: center;

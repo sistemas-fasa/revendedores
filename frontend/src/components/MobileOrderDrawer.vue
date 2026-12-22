@@ -43,7 +43,7 @@
         <div class="max-h-[55vh] divide-y divide-gray-100 overflow-y-auto overscroll-contain">
           <article v-for="item in cart.items" :key="item.articulo.clave" class="p-4">
             <div class="flex gap-3">
-              <img class="h-12 w-12 rounded-lg border border-gray-200 object-contain p-1" :src="item.articulo.imagen || '/placeholder.png'" :alt="item.articulo.nombre">
+              <img class="h-12 w-12 rounded-lg border border-gray-200 product-photo object-contain p-1" :src="item.articulo.imagen || '/placeholder.png'" :alt="item.articulo.nombre">
               <div class="min-w-0 flex-1">
                 <p class="line-clamp-2 text-sm font-bold text-gray-950">{{ item.articulo.nombre }}</p>
                 <p class="text-xs font-semibold text-gray-500">{{ item.articulo.clave }}</p>

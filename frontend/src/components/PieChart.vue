@@ -101,9 +101,9 @@ export default {
   justify-content: center;
   gap: 24px;
   padding: 12px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--color-neutral-border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--color-surface);
   min-height: 320px;
 }
 
@@ -111,7 +111,7 @@ export default {
   width: 220px;
   height: 220px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px #e5e7eb;
+  box-shadow: inset 0 0 0 1px var(--color-neutral-border);
 }
 
 .legend {
@@ -127,7 +127,7 @@ export default {
   gap: 8px;
   align-items: center;
   font-size: 0.92rem;
-  color: #111827;
+  color: var(--color-text);
 }
 
 .dot {
@@ -137,7 +137,7 @@ export default {
 }
 
 .name {
-  color: #374151;
+  color: var(--color-chart-name);
 }
 
 .value {
@@ -145,11 +145,11 @@ export default {
 }
 
 .pct {
-  color: #6b7280;
+  color: var(--color-text-muted);
 }
 
 .empty-state {
-  color: #6b7280;
+  color: var(--color-text-muted);
   font-size: 0.95rem;
   padding: 28px 0;
   text-align: center;

@@ -1432,7 +1432,7 @@ onUnmounted(() => {
             <div v-if="art.oferta === 'S'" class="absolute top-3 left-3 bg-green-600 text-white text-xs font-semibold px-2 py-1 rounded">Oferta</div>
             <div v-if="art.destacado_avenida" class="absolute bottom-3 left-3 bg-red-600 text-white text-xs font-semibold px-2 py-1 rounded">Destacado Avenida</div>
             <!-- Imagen del artículo -->
-            <div class="relative h-40 bg-gray-100 border-b">
+            <div class="relative h-40 product-photo product-photo-tint border-b">
               <img
                 v-if="art.imagen"
                 :src="art.imagen"
@@ -1442,7 +1442,7 @@ onUnmounted(() => {
               />
               <div
                 v-else
-                class="w-full h-full flex items-center justify-center text-gray-400 text-sm"
+                class="w-full h-full flex items-center justify-center text-[#5f6772] text-sm"
                 @click="showNotification('No hay imagen disponible', 'info')"
               >
                 Sin imagen
@@ -1572,7 +1572,7 @@ onUnmounted(() => {
             ]"
           >
             <div class="flex flex-col gap-4 p-4 xl:flex-row xl:items-center">
-              <div class="relative h-40 overflow-hidden rounded-lg border border-gray-200 bg-gray-100 xl:h-28 xl:w-32 xl:flex-shrink-0">
+              <div class="relative h-40 overflow-hidden rounded-lg border border-gray-200 product-photo product-photo-tint xl:h-28 xl:w-32 xl:flex-shrink-0">
                 <img
                   v-if="art.imagen"
                   :src="art.imagen"
@@ -1582,7 +1582,7 @@ onUnmounted(() => {
                 />
                 <div
                   v-else
-                  class="flex h-full w-full items-center justify-center px-4 text-center text-sm text-gray-400"
+                  class="flex h-full w-full items-center justify-center px-4 text-center text-sm text-[#5f6772]"
                   @click="showNotification('No hay imagen disponible', 'info')"
                 >
                   Sin imagen
@@ -1859,7 +1859,7 @@ onUnmounted(() => {
             <img
               :src="selectedArticulo.imagen"
               :alt="'Imagen de ' + selectedArticulo.nombre"
-              class="max-w-full max-h-96 object-contain rounded-lg border mb-4"
+              class="max-w-full max-h-96 object-contain rounded-lg border product-photo mb-4"
             />
             <h3 class="text-2xl font-bold text-gray-900">{{ selectedArticulo.nombre }}</h3>
             <p class="text-lg text-gray-600">Clave: {{ selectedArticulo.clave }}</p>
@@ -2111,9 +2111,18 @@ onUnmounted(() => {
 <style scoped>
 :deep(.search-highlight) {
   border-radius: 4px;
-  background: #fde68a;
-  color: #7f1d1d;
+  background: var(--color-highlight-bg);
+  color: var(--color-highlight-text);
   padding: 0 2px;
+}
+
+/* Recuadro de foto de grilla y detalle: gris en claro, blanco en oscuro. */
+.product-photo-tint {
+  background-color: var(--color-gray-100);
+}
+
+:root[data-theme="dark"] .product-photo-tint {
+  background-color: #fff;
 }
 
 /* Altura fija para tarjetas */
@@ -2156,7 +2165,7 @@ onUnmounted(() => {
     position: sticky;
     top: 0;
     z-index: 20;
-    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+    box-shadow: var(--shadow-sticky);
   }
 
   .mobile-search-head {
