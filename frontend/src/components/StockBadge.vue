@@ -1,7 +1,7 @@
 <template>
   <span
     class="stock-badge"
-    :class="[`stock-badge--${estado}`, { 'stock-badge--full': full }]"
+    :class="[`stock-badge--${estado}`, { 'stock-badge--full': full, 'stock-badge--sm': small }]"
     :title="etiqueta"
   >
     <span class="stock-badge__dot" aria-hidden="true"></span>
@@ -15,6 +15,7 @@ import { computed } from 'vue'
 const props = defineProps({
   estado: { type: String, default: 'sin_datos' },
   full: { type: Boolean, default: false },
+  small: { type: Boolean, default: false },
 })
 
 const etiquetas = {
@@ -46,6 +47,20 @@ const etiqueta = computed(() => etiquetas[props.estado] || etiquetas.sin_datos)
   border-radius: 8px;
   padding: 8px 12px;
   font-size: 14px;
+}
+.stock-badge--sm {
+  gap: 3px;
+  padding: 0 4px;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.stock-badge--sm .stock-badge__dot {
+  width: 5px;
+  height: 5px;
+}
+.stock-badge--sm.stock-badge--full {
+  padding: 6px 10px;
+  font-size: 12px;
 }
 .stock-badge__dot {
   width: 8px;

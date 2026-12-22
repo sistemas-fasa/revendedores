@@ -12,11 +12,12 @@ import MobileOrderDrawer from '@/components/MobileOrderDrawer.vue';
 import QuickLoadPanel from '@/components/QuickLoadPanel.vue';
 import OrderSidebar from '@/components/OrderSidebar.vue';
 import StockBadge from '@/components/StockBadge.vue';
+import ProductRow from '@/components/ProductRow.vue';
 import ActionButton from '@/components/ui/ActionButton.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import LoadingState from '@/components/ui/LoadingState.vue'
-import PageHeader from '@/components/ui/PageHeader.vue'
 import PromoAniversario from '@/components/PromoAniversario.vue'
+import { formatDate } from '@/utils/fechas.js'
 
 // Estado del modal de imagen
 const showImageModal = ref(false)
@@ -80,7 +81,6 @@ const pageSizeOptions = [12, 24, 36, 48, 60, 72, 84, 96]
 // Blindaje de carrera entre pedidos de lista (ver fetchArticulos)
 let listAbort = null
 let listSeq = 0
-const viewMode = ref('grid')
 
 // Detectar si es escritorio
 const isDesktop = ref(window.innerWidth >= 768)
@@ -132,12 +132,38 @@ const pageEndItem = computed(() => {
 const searchTerm = computed(() => searchQuery.value.trim())
 
 const resultsSummary = computed(() => {
+  const total = totalItems.value
   if (!searchTerm.value) {
-    return `${totalItems.value} artículos disponibles`
+    return `${total} artículo${total === 1 ? '' : 's'}`
   }
 
-  return `${totalItems.value} resultado${totalItems.value === 1 ? '' : 's'} para "${searchTerm.value}"`
+  return `${total} resultado${total === 1 ? '' : 's'} para «${searchTerm.value}»`
 })
+
+// Línea de condiciones que afectan el precio: siempre visible y completa en el title.
+const entregaImpuestosTexto = computed(() => {
+  const entrega = modalidad.value === 'retira' ? 'Retira' : 'Reparto'
+  const impuestos = conImpuestos.value ? 'Con impuestos' : 'Sin impuestos'
+  return `${entrega} · ${impuestos}`
+})
+
+const condicionesTexto = computed(() =>
+  `${selectedPaymentLabel.value} · ${entregaImpuestosTexto.value}`
+)
+
+const filtrosCatalogo = computed(() => [
+  { label: 'Todos', to: '/productos', activo: !showOnlyOferta.value && !showOnlyDiscontinuados.value },
+  { label: 'Ofertas', to: '/productos?oferta=1', activo: showOnlyOferta.value },
+  { label: 'Discontinuados', to: '/productos?discontinuados=1', activo: showOnlyDiscontinuados.value },
+])
+
+const abrirCondiciones = () => {
+  if (isDesktop.value) {
+    showCommercialConditions.value = true
+  } else {
+    showMobileFilters.value = true
+  }
+}
 
 const paginationItems = computed(() => {
   if (totalPages.value <= 1) {
@@ -230,51 +256,6 @@ const formatStock = (value) => {
   return n.toLocaleString('es-AR', opts)
 }
 
-// Función para formatear fecha en formato dd-mm-aaaa
-const formatDate = (dateString) => {
-  if (!dateString) return ''
-  
-  try {
-    // Intentar varios formatos de fecha que puede enviar el backend
-    let date
-    
-    // Si viene en formato ISO (YYYY-MM-DD o YYYY-MM-DDTHH:MM:SS)
-    if (dateString.includes('-')) {
-      date = new Date(dateString)
-    }
-    // Si viene en formato DD/MM/YYYY
-    else if (dateString.includes('/')) {
-      const parts = dateString.split('/')
-      if (parts.length === 3) {
-        // Asumir DD/MM/YYYY
-        date = new Date(parts[2], parts[1] - 1, parts[0])
-      }
-    }
-    // Si viene como timestamp
-    else if (!isNaN(dateString)) {
-      date = new Date(parseInt(dateString))
-    }
-    else {
-      // Intentar parsear directamente
-      date = new Date(dateString)
-    }
-    
-    // Verificar si la fecha es válida
-    if (isNaN(date.getTime())) {
-      return dateString // Devolver original si no se puede formatear
-    }
-    
-    // Formatear a dd-mm-aaaa
-    const day = date.getDate().toString().padStart(2, '0')
-    const month = (date.getMonth() + 1).toString().padStart(2, '0')
-    const year = date.getFullYear()
-    
-    return `${day}-${month}-${year}`
-  } catch (error) {
-    console.warn('Error formateando fecha:', dateString, error)
-    return dateString // Devolver original en caso de error
-  }
-}
 
 const escapeHtml = (value) => String(value ?? '')
   .replace(/&/g, '&amp;')
@@ -342,9 +323,6 @@ const loadSavedFilters = (defaultId = '') => {
 
   const savedPageSize = localStorage.getItem('articulos_page_size')
   pageSize.value = normalizePageSize(savedPageSize)
-
-  const savedViewMode = localStorage.getItem('articulos_view_mode')
-  viewMode.value = savedViewMode === 'list' ? 'list' : 'grid'
 }
 
 // === Guardar filtros en localStorage ===
@@ -352,11 +330,6 @@ const saveFilters = () => {
   localStorage.setItem('articulos_modalidad', modalidad.value)
   localStorage.setItem('articulos_con_impuestos', String(conImpuestos.value))
   localStorage.setItem('condicion_pago', condicionPago.value)
-}
-
-const setViewMode = (mode) => {
-  viewMode.value = mode === 'list' ? 'list' : 'grid'
-  localStorage.setItem('articulos_view_mode', viewMode.value)
 }
 
 const focusSearchInput = () => {
@@ -470,6 +443,7 @@ const fetchArticulos = async () => {
   } catch (err) {
     if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError') return
     const detalle = err?.response?.status || err?.code || (err && err.message) || 'sin detalle'
+    error.value = `No se pudieron cargar los artículos (${detalle}). Intente más tarde.`
     showNotification(`No se pudieron cargar los artículos (${detalle}). Intente más tarde.`, 'error');
     console.error('Error al cargar artículos:', err);
   } finally {
@@ -1137,7 +1111,11 @@ const quickAddToCart = (articulo) => {
   } else {
     cart.add(articulo, cantidad)
   }
-  quickQuantities.value = { ...quickQuantities.value, [articulo.clave]: cantidad }
+  // La fila vuelve a leer la cantidad del pedido (y no un valor viejo del campo),
+  // así un cambio desde el panel lateral también se refleja acá.
+  const next = { ...quickQuantities.value }
+  delete next[articulo.clave]
+  quickQuantities.value = next
   showNotification(`${articulo.nombre}: ${cantidad} agregado${existing ? ' / actualizado' : ''} en el pedido`, 'success')
 }
 
@@ -1185,140 +1163,127 @@ onUnmounted(() => {
           : 'xl:grid-cols-[minmax(0,1fr)_380px]'"
       >
         <div class="min-w-0 space-y-4">
-            <!-- Barra de búsqueda -->
-        <div v-show="!hideSearchDueToDrawer" class="mobile-search-card rounded-lg border border-red-200 bg-white shadow-md sm:!z-[5]" style="z-index:5">
-          <div class="mobile-search-head flex flex-col gap-2 border-b border-gray-200 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-5 sm:py-3">
-            <div class="mobile-search-copy flex items-center gap-2">
-              <p class="whitespace-nowrap text-sm font-black text-gray-950">Armar pedido</p>
-              <p class="hidden text-xs font-medium text-gray-500 sm:block">Buscá por clave, nombre o código y agregá productos sin salir del catálogo.</p>
+        <!-- Buscador: fijo arriba al desplazar la lista (solo el campo) -->
+        <div v-show="!hideSearchDueToDrawer" class="product-search-sticky sticky top-0 z-10 !mb-2">
+          <div class="ui-panel p-2 sm:p-2.5">
+            <div class="relative">
+              <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-gray-500" aria-hidden="true">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                </svg>
+              </span>
+              <input
+                ref="searchInputRef"
+                v-model="searchQuery"
+                type="text"
+                placeholder="Clave, nombre o código..."
+                enterkeyhint="search"
+                inputmode="search"
+                autocomplete="off"
+                aria-label="Buscar productos por clave, nombre o código"
+                class="block h-11 w-full rounded-lg border border-gray-300 bg-white pl-10 pr-11 text-base font-semibold text-gray-950 placeholder:text-gray-400 focus:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-200"
+              />
+              <button
+                v-if="searchQuery"
+                type="button"
+                aria-label="Limpiar búsqueda"
+                class="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-gray-500 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                @click="clearSearch"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+
+              <!-- Autocompletado -->
+              <ul
+                v-if="showSuggestions && suggestions.length > 0"
+                class="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-gray-200 bg-white shadow-lg"
+              >
+                <li
+                  v-for="sug in suggestions"
+                  :key="sug.clave"
+                  class="cursor-pointer border-b px-4 py-3 text-sm last:border-b-0 hover:bg-red-50"
+                  @click="selectSuggestion(sug)"
+                >
+                  <strong>{{ sug.clave }}</strong> - {{ sug.nombre }}
+                </li>
+              </ul>
             </div>
-            <div class="mobile-search-chips flex gap-2 overflow-x-auto text-xs font-bold sm:flex-wrap">
-              <RouterLink to="/productos?oferta=1" class="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-green-800 hover:bg-green-100">Ofertas</RouterLink>
-              <RouterLink to="/productos?discontinuados=1" class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800 hover:bg-amber-100">Discontinuados</RouterLink>
-              <button type="button" class="rounded-lg border border-gray-200 bg-white px-3 py-2 text-gray-700 hover:bg-gray-50" @click="clearSearch">Ver todos</button>
-              <button type="button" class="rounded-lg border border-gray-900 bg-gray-900 px-3 py-2 text-white hover:bg-black" @click="showQuickLoad = true">Carga rápida</button>
-              <button v-if="puedeDescargarLista" type="button" class="inline-flex items-center gap-2 rounded-lg border border-green-600 bg-green-600 px-3 py-2 text-white hover:bg-green-700" @click="exportToExcel">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          </div>
+        </div>
+
+        <!-- Filtros, condiciones y contador -->
+        <header class="productos-panel ui-panel !mt-2 p-2 sm:p-2.5" aria-label="Filtros de productos">
+          <!-- Filtros y acciones -->
+          <div class="flex flex-wrap items-center justify-between gap-1">
+            <nav class="flex flex-wrap items-center gap-1" aria-label="Filtrar productos">
+              <RouterLink
+                v-for="filtro in filtrosCatalogo"
+                :key="filtro.label"
+                :to="filtro.to"
+                class="touch-target inline-flex min-h-9 items-center rounded-md border px-2 py-1 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                :class="filtro.activo ? 'border-red-600 bg-red-600 text-white' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'"
+                :aria-current="filtro.activo ? 'page' : undefined"
+              >
+                {{ filtro.label }}
+              </RouterLink>
+            </nav>
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                class="touch-target inline-flex min-h-9 items-center rounded-md border border-gray-900 bg-gray-900 px-2.5 py-1 text-xs font-bold text-white hover:bg-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                @click="showQuickLoad = true"
+              >
+                Carga rápida
+              </button>
+              <button
+                v-if="puedeDescargarLista"
+                type="button"
+                class="touch-target inline-flex min-h-9 items-center gap-1 rounded-md border border-green-700 bg-green-700 px-2.5 py-1 text-xs font-bold text-white hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-500"
+                @click="exportToExcel"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                 </svg>
                 Descargar lista
               </button>
             </div>
           </div>
-          <div class="mobile-search-body px-3 py-2 sm:px-5 sm:py-3">
-          <div class="mx-auto flex max-w-6xl flex-row items-center gap-2 sm:gap-3">
-            <div class="mobile-search-input relative min-w-0 flex-1 rounded-lg border-2 border-red-300 bg-white shadow-sm transition focus-within:border-red-600 focus-within:shadow-lg">
-              <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5 sm:pl-4">
-                <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-red-600 text-white shadow-sm sm:h-9 sm:w-9">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                  </svg>
-                </div>
-              </div>
-              <input
-                ref="searchInputRef"
-                v-model="searchQuery"
-                placeholder="Clave, nombre o código..."
-                enterkeyhint="search"
-                inputmode="search"
-                autocomplete="off"
-                class="h-11 w-full rounded-lg border-0 bg-transparent py-2 pl-12 pr-10 text-base font-bold text-gray-950 placeholder:text-gray-400 focus:outline-none sm:h-14 sm:pl-16 sm:pr-24 sm:text-lg"
-              />
-              <button
-                v-if="searchQuery"
-                type="button"
-                @click="clearSearch"
-                aria-label="Limpiar búsqueda"
-                class="absolute inset-y-0 right-0 flex items-center pr-2.5 text-gray-400 hover:text-red-600 sm:hidden"
-              >
-                <span class="flex h-7 w-7 items-center justify-center rounded-full bg-gray-100">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </span>
-              </button>
-              <div class="pointer-events-none absolute inset-y-0 right-0 hidden items-center pr-4 sm:flex">
-                <div v-if="loading && searchQuery" class="animate-spin h-5 w-5 text-gray-400">
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                  </svg>
-                </div>
-                <span v-else-if="searchTerm" class="rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-red-700">
-                  buscando
-                </span>
-              </div>
-            </div>
 
+          <!-- Condiciones que definen el precio: siempre visibles -->
+          <div class="mt-1.5 flex items-center gap-2">
+            <div class="min-w-0 flex-1">
+              <p class="condiciones__completa truncate text-xs font-semibold text-gray-700" :title="condicionesTexto">
+                {{ condicionesTexto }}
+              </p>
+              <p class="condiciones__pago truncate text-xs font-semibold text-gray-700" :title="selectedPaymentLabel">
+                {{ selectedPaymentLabel }}
+              </p>
+              <p class="condiciones__entrega text-xs font-semibold text-gray-700">
+                {{ entregaImpuestosTexto }}
+              </p>
+            </div>
             <button
-              @click="clearSearch"
-              class="mobile-clear-button hidden h-11 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white px-5 text-sm font-bold text-red-700 shadow-sm hover:bg-red-50 sm:inline-flex sm:h-14 lg:inline-flex lg:w-auto"
+              type="button"
+              class="touch-target inline-flex min-h-9 shrink-0 items-center rounded-md border border-gray-300 bg-white px-2 py-0.5 text-xs font-black text-gray-800 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+              :aria-expanded="isDesktop ? (showCommercialConditions ? 'true' : 'false') : (showMobileFilters ? 'true' : 'false')"
+              @click="abrirCondiciones"
             >
-              Limpiar
+              Cambiar
             </button>
           </div>
-          </div>
 
-          <!-- Autocompletado -->
-          <ul
-            v-if="showSuggestions && suggestions.length > 0"
-            class="absolute z-20 mt-2 w-full max-h-72 overflow-auto rounded-lg border border-gray-200 bg-white shadow-lg"
-          >
-            <li
-              v-for="sug in suggestions"
-              :key="sug.clave"
-              @click="selectSuggestion(sug)"
-              class="cursor-pointer border-b px-4 py-3 text-sm last:border-b-0 hover:bg-red-50"
-            >
-              <strong>{{ sug.clave }}</strong> - {{ sug.nombre }}
-            </li>
-          </ul>
-        </div>
-
-        <div class="xl:hidden">
-          <PromoAniversario variant="side" />
-        </div>
-
-        <!-- Botón Filtros (solo móvil) -->
-        <button
-          v-if="!isDesktop"
-          @click="showMobileFilters = true"
-            class="inline-flex w-full items-center justify-between rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm font-bold text-gray-800 shadow-sm"
-        >
-          <span class="flex items-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.207A1 1 0 013 6.5V4z" />
-            </svg>
-            Filtros
-          </span>
-          <span
-            v-if="modalidad !== 'retira' || !conImpuestos || (condicionPago && String(condicionPago) !== String(condicionPagoDefaultId))"
-            class="w-2 h-2 bg-red-500 rounded-full"
-          ></span>
-        </button>
-
-        <!-- Condiciones comerciales compactas (desktop) -->
-        <div v-if="isDesktop" class="rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
-          <div v-if="!showCommercialConditions" class="flex flex-wrap items-center gap-2">
-            <span class="text-[11px] font-black uppercase tracking-wide text-gray-500">Condiciones</span>
-            <span class="max-w-[520px] truncate rounded-full bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-800">{{ selectedPaymentLabel }}</span>
-            <span class="rounded-full bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800">{{ modalidad === 'retira' ? 'Retira' : 'Reparto' }}</span>
-            <span class="rounded-full bg-red-50 px-3 py-1.5 text-xs font-bold text-red-800">{{ conImpuestos ? 'Con impuestos' : 'Sin impuestos' }}</span>
-            <button type="button" class="ml-auto rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-black text-gray-800 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700" @click="showCommercialConditions = true">Cambiar</button>
-          </div>
-
-          <template v-else>
+          <!-- Editor de condiciones (escritorio); en móvil "Cambiar" abre el modal -->
+          <div v-if="isDesktop && showCommercialConditions" class="mt-2 rounded-lg border border-gray-200 bg-gray-50 p-2">
             <div class="mb-2 flex items-center justify-between gap-3">
-              <div>
-                <p class="text-xs font-black uppercase tracking-wide text-gray-500">Condiciones comerciales</p>
-                <p class="text-[11px] font-medium text-gray-400">Se guardan automáticamente</p>
-              </div>
-              <button type="button" class="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-black text-gray-800 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700" @click="showCommercialConditions = false">Listo</button>
+              <p class="text-xs font-black uppercase tracking-wide text-gray-500">Condiciones comerciales</p>
+              <button type="button" class="rounded-md border border-gray-300 bg-white px-2.5 py-1 text-xs font-black text-gray-800 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700" @click="showCommercialConditions = false">Listo</button>
             </div>
-            <div class="grid grid-cols-1 gap-3 md:grid-cols-[minmax(280px,1.4fr)_minmax(220px,0.8fr)_minmax(260px,0.9fr)]">
-              <div class="rounded-lg border border-gray-200 bg-gray-50 p-2.5">
-                <label class="mb-1 block text-[11px] font-bold uppercase text-gray-500">Condición de Pago</label>
-                <select v-model="condicionPago" class="ui-field border-gray-300 px-3 py-2 text-sm font-semibold shadow-sm" :disabled="loadingFormasPago">
+            <div class="grid grid-cols-1 gap-2 md:grid-cols-[minmax(280px,1.4fr)_minmax(220px,0.8fr)_minmax(260px,0.9fr)]">
+              <div class="rounded-lg border border-gray-200 bg-white p-2">
+                <label class="mb-1 block text-[11px] font-bold uppercase text-gray-500" for="condicion-pago-select">Condición de Pago</label>
+                <select id="condicion-pago-select" v-model="condicionPago" class="ui-field border-gray-300 px-2 py-1.5 text-sm font-semibold shadow-sm" :disabled="loadingFormasPago">
                   <option v-for="fp in formasPago" :key="fp.id" :value="fp.id">
                     {{ fp.nombre }}
                     <template v-if="fp.descuento > 0"> (-{{ fp.descuento }}%)</template>
@@ -1327,377 +1292,65 @@ onUnmounted(() => {
                 </select>
                 <p v-if="loadingFormasPago" class="mt-1 text-xs text-gray-500">Cargando...</p>
               </div>
-              <div class="rounded-lg border border-gray-200 bg-gray-50 p-2.5">
-                <label class="mb-1 block text-[11px] font-bold uppercase text-gray-500">Modalidad</label>
-                <div class="grid grid-cols-2 gap-2 rounded-lg bg-white p-1 shadow-inner">
-                  <button type="button" class="rounded-md px-3 py-2 text-sm font-bold transition" :class="modalidad === 'retira' ? 'bg-red-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'" @click="modalidad = 'retira'">Retira</button>
-                  <button type="button" class="rounded-md px-3 py-2 text-sm font-bold transition" :class="modalidad === 'reparto' ? 'bg-red-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'" @click="modalidad = 'reparto'">Reparto</button>
+              <div class="rounded-lg border border-gray-200 bg-white p-2">
+                <span class="mb-1 block text-[11px] font-bold uppercase text-gray-500">Modalidad</span>
+                <div class="grid grid-cols-2 gap-1 rounded-lg bg-gray-50 p-1">
+                  <button type="button" class="rounded-md px-2 py-1.5 text-xs font-bold transition" :class="modalidad === 'retira' ? 'bg-red-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'" @click="modalidad = 'retira'">Retira</button>
+                  <button type="button" class="rounded-md px-2 py-1.5 text-xs font-bold transition" :class="modalidad === 'reparto' ? 'bg-red-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'" @click="modalidad = 'reparto'">Reparto</button>
                 </div>
               </div>
-              <div class="rounded-lg border border-gray-200 bg-gray-50 p-2.5">
-                <label class="mb-1 block text-[11px] font-bold uppercase text-gray-500">Precio</label>
-                <div class="grid grid-cols-2 gap-2 rounded-lg bg-white p-1 shadow-inner">
-                  <button type="button" class="rounded-md px-3 py-2 text-sm font-bold transition" :class="conImpuestos ? 'bg-red-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'" @click="conImpuestos = true">Con impuestos</button>
-                  <button type="button" class="rounded-md px-3 py-2 text-sm font-bold transition" :class="!conImpuestos ? 'bg-red-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'" @click="conImpuestos = false">Sin impuestos</button>
+              <div class="rounded-lg border border-gray-200 bg-white p-2">
+                <span class="mb-1 block text-[11px] font-bold uppercase text-gray-500">Precio</span>
+                <div class="grid grid-cols-2 gap-1 rounded-lg bg-gray-50 p-1">
+                  <button type="button" class="rounded-md px-2 py-1.5 text-xs font-bold transition" :class="conImpuestos ? 'bg-red-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'" @click="conImpuestos = true">Con impuestos</button>
+                  <button type="button" class="rounded-md px-2 py-1.5 text-xs font-bold transition" :class="!conImpuestos ? 'bg-red-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'" @click="conImpuestos = false">Sin impuestos</button>
                 </div>
               </div>
             </div>
-          </template>
+          </div>
+
+          <!-- Contador de resultados -->
+          <p class="mt-1 truncate text-xs font-bold text-gray-600" :title="resultsSummary" aria-live="polite">
+            {{ resultsSummary }}
+          </p>
+        </header>
+
+        <!-- Sorteo: tira fina en celular, después del encabezado -->
+        <div class="xl:hidden">
+          <PromoAniversario variant="side" />
         </div>
 
         <!-- Mensaje de error -->
-        <div v-if="error" class="rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-800">
+        <div v-if="error" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800" role="alert">
           {{ error }}
-        </div>
-
-        <div class="products-view-toolbar ui-panel flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <p class="text-sm font-bold text-gray-950">Visualización de productos</p>
-            <p class="text-sm text-gray-500">
-              Mostrando {{ pageStartItem }}-{{ pageEndItem }} de {{ totalItems }} artículos
-            </p>
-            <p
-              class="mt-1 inline-flex rounded-full px-3 py-1 text-xs font-bold"
-              :class="searchTerm ? 'bg-red-50 text-red-800' : 'bg-gray-100 text-gray-600'"
-            >
-              {{ resultsSummary }}
-            </p>
-          </div>
-
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <label class="flex items-center gap-2 text-sm text-gray-700">
-              <span>Productos por página</span>
-              <select
-                :value="pageSize"
-                class="ui-field px-3 py-2"
-                @change="updatePageSize($event.target.value)"
-              >
-                <option v-for="size in pageSizeOptions" :key="size" :value="size">
-                  {{ size }}
-                </option>
-              </select>
-            </label>
-
-            <button
-              v-if="puedeDescargarLista"
-              type="button"
-              class="inline-flex items-center gap-2 rounded-lg border border-green-600 bg-green-600 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-green-700"
-              @click="exportToExcel"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              Descargar lista
-            </button>
-            <div class="inline-flex rounded-lg border border-gray-300 bg-gray-50 p-1">
-              <button
-                type="button"
-                class="rounded-md px-3 py-2 text-sm font-medium transition"
-                :class="viewMode === 'grid' ? 'bg-white text-red-600 shadow-sm' : 'text-gray-600 hover:text-gray-900'"
-                @click="setViewMode('grid')"
-              >
-                Grilla
-              </button>
-              <button
-                type="button"
-                class="rounded-md px-3 py-2 text-sm font-medium transition"
-                :class="viewMode === 'list' ? 'bg-white text-red-600 shadow-sm' : 'text-gray-600 hover:text-gray-900'"
-                @click="setViewMode('list')"
-              >
-                Detalle
-              </button>
-            </div>
-          </div>
         </div>
 
         <!-- Cargando -->
         <LoadingState v-if="loading && articulos.length === 0" label="Cargando artículos..." />
 
-        <!-- Vista grilla -->
-        <div
-          v-else-if="articulos.length > 0 && viewMode === 'grid'"
-          class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
-        >
-          <div
-            v-for="art in articulos"
-            :key="art.clave"
-            :class="[
-              'relative flex flex-col overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm transition hover:border-red-200 hover:shadow-md',
-              art.discontinuado === 'S' ? 'bg-yellow-50 border border-yellow-300 opacity-95' : '',
-              art.oferta === 'S' ? 'bg-green-50 border border-green-300 offer-animate' : '',
-              (art.discontinuado !== 'S' && art.oferta !== 'S') ? 'bg-white' : ''
-            ]"
-          >
-            <div v-if="art.discontinuado === 'S'" class="absolute top-3 right-3 bg-yellow-500 text-white text-xs font-semibold px-2 py-1 rounded">Discontinuado</div>
-            <div v-if="art.oferta === 'S'" class="absolute top-3 left-3 bg-green-600 text-white text-xs font-semibold px-2 py-1 rounded">Oferta</div>
-            <div v-if="art.destacado_avenida" class="absolute bottom-3 left-3 bg-red-600 text-white text-xs font-semibold px-2 py-1 rounded">Destacado Avenida</div>
-            <!-- Imagen del artículo -->
-            <div class="relative h-40 product-photo product-photo-tint border-b">
-              <img
-                v-if="art.imagen"
-                :src="art.imagen"
-                :alt="art.nombre"
-                class="w-full h-full object-contain p-3 cursor-pointer"
-                @click="openImageModal(art)"
-              />
-              <div
-                v-else
-                class="w-full h-full flex items-center justify-center text-[#5f6772] text-sm"
-                @click="showNotification('No hay imagen disponible', 'info')"
-              >
-                Sin imagen
-              </div>
-            </div>
-
-            <!-- Contenido de la tarjeta -->
-              <div class="flex flex-1 flex-col p-4">
-              <div class="flex justify-between items-start gap-2">
-                <h3
-                  class="min-h-[3.5rem] flex-1 break-words text-lg font-bold leading-snug text-gray-900"
-                  :title="art.nombre"
-                  v-html="highlightMatch(art.nombre)"
-                ></h3>
-                  <!-- Mostrar fecha de vencimiento de oferta si existe -->
-                  <div v-if="art.oferta === 'S'" class="ml-3">
-                    <p v-if="getOfferExpiry(art)" class="text-sm text-green-800 font-semibold offer-expiry ml-3">Vence: {{ formatDate(getOfferExpiry(art)) }}</p>
-                  </div>
-                <button
-                  @click.stop="toggleFavorite(art)"
-                  class="flex-shrink-0 p-1 rounded-full text-gray-400 hover:text-red-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-colors duration-200"
-                  :class="{ 'text-red-500': art.is_favorito }"
-                  aria-label="Añadir o quitar de favoritos"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" :class="{ 'fill-current': art.is_favorito }" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                  </svg>
-                </button>
-              </div>
-              <p class="text-sm text-gray-500 mt-1">
-                Clave:
-                <span class="font-semibold text-gray-800" v-html="highlightMatch(art.clave)"></span>
-              </p>
-
-              <div class="grid grid-cols-2 gap-3 mt-4 text-sm">
-                <div>
-                  <p class="text-gray-500">Unidad</p>
-                  <p class="font-semibold">{{ art.unidad }}</p>
-                </div>
-                <div>
-                  <p class="text-gray-500">Peso</p>
-                  <p class="font-semibold">{{ art.peso }}</p>
-                </div>
-                <!-- Mostrar mts2 por caja si es mayor que 0 -->
-                <div v-if="art.mts2 && parseFloat(art.mts2) > 0">
-                  <p class="text-gray-500">Mts² por caja</p>
-                  <p class="font-semibold text-blue-600">{{ formatCurrency(art.mts2) }} m²</p>
-                </div>
-                <div v-else>
-                  <p class="text-gray-500">IVA</p>
-                  <p class="font-semibold">{{ art.iva }}%</p>
-                </div>
-                <div v-if="!(art.mts2 && parseFloat(art.mts2) > 0)">
-                  <p class="text-gray-500">Últ. Act.</p>
-                  <p class="font-semibold">{{ formatDate(art.ultact) }}</p>
-                </div>
-                <!-- Mostrar IVA en la segunda fila si hay mts2 -->
-                <div v-if="art.mts2 && parseFloat(art.mts2) > 0">
-                  <p class="text-gray-500">IVA</p>
-                  <p class="font-semibold">{{ art.iva }}%</p>
-                </div>
-              </div>
-
-              <div class="w-full mt-4">
-                <StockBadge
-                  :estado="getEstadoStock(art)"
-                  full
-                />
-              </div>
-
-              <div class="mt-4 flex flex-wrap items-end gap-2 border-t border-gray-200 pt-3">
-                <!-- Mostrar precio si está disponible -->
-                <div v-if="art.mostrar_precio && art.precio_lista">
-                    <p class="text-xs font-bold uppercase text-gray-500">Precio</p>
-                    <p class="line-clamp-1 text-left text-xl font-black text-red-700">$ {{ formatCurrency(art.precio_lista) }}</p>
-                </div>
-                <!-- Precio automático por visibilidad -->
-                <div v-else class="flex-1">
-                    <button
-                      v-if="art.precioError"
-                      @click="reintentarPrecio(art)"
-                      class="ui-button border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-800 hover:bg-amber-100"
-                    >
-                      <span>Reintentar precio</span>
-                    </button>
-                    <div v-else class="animate-pulse rounded bg-gray-100 px-4 py-2 text-sm text-gray-400">
-                      <span v-if="art.consultandoPrecio">Consultando...</span>
-                      <span v-else>Cargando precio…</span>
-                    </div>
-                </div>
-                
-                <div v-if="art.mostrar_precio && art.precio_lista" class="ml-auto min-w-[150px]">
-                  <div class="grid grid-cols-[36px_minmax(56px,1fr)_36px] overflow-hidden rounded-lg border border-gray-300 bg-white">
-                    <button type="button" class="h-10 font-black text-gray-700 hover:bg-gray-100" @click="decrementQuickQuantity(art)" :aria-label="`Restar ${art.nombre}`">−</button>
-                    <input type="number" :min="getQuickStep(art)" :step="getQuickStep(art)" :value="getQuickQuantity(art)" class="h-10 w-full border-x border-gray-200 text-center text-sm font-black text-gray-950 focus:outline-none" @change="setQuickQuantity(art, $event.target.value)" />
-                    <button type="button" class="h-10 font-black text-gray-700 hover:bg-gray-100" @click="incrementQuickQuantity(art)" :aria-label="`Sumar ${art.nombre}`">+</button>
-                  </div>
-                  <p class="mt-1 min-h-4 text-[11px] font-semibold text-gray-500">{{ quickQuantityHelper(art) }}</p>
-                </div>
-
-                <!-- Botón de agregar/actualizar carrito -->
-                <button 
-                  v-if="art.mostrar_precio && art.precio_lista"
-                  @click="quickAddToCart(art)" 
-                  class="ui-button ui-button-primary px-4 py-2.5 text-sm shadow-sm"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-                    </svg>
-                    <span>{{ isInCart(art) ? 'Actualizar' : 'Agregar' }}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Vista detalle -->
-        <div v-else-if="articulos.length > 0" class="space-y-3">
-          <article
-            v-for="art in articulos"
-            :key="art.clave"
-            :class="[
-              'overflow-hidden rounded-lg border shadow-sm transition hover:border-red-200 hover:shadow-md',
-              art.discontinuado === 'S' ? 'border-yellow-300 bg-yellow-50' : '',
-              art.oferta === 'S' ? 'border-green-300 bg-green-50' : '',
-              (art.discontinuado !== 'S' && art.oferta !== 'S') ? 'border-gray-200 bg-white' : ''
-            ]"
-          >
-            <div class="flex flex-col gap-4 p-4 xl:flex-row xl:items-center">
-              <div class="relative h-40 overflow-hidden rounded-lg border border-gray-200 product-photo product-photo-tint xl:h-28 xl:w-32 xl:flex-shrink-0">
-                <img
-                  v-if="art.imagen"
-                  :src="art.imagen"
-                  :alt="art.nombre"
-                  class="h-full w-full cursor-pointer object-contain p-3"
-                  @click="openImageModal(art)"
-                />
-                <div
-                  v-else
-                  class="flex h-full w-full items-center justify-center px-4 text-center text-sm text-[#5f6772]"
-                  @click="showNotification('No hay imagen disponible', 'info')"
-                >
-                  Sin imagen
-                </div>
-              </div>
-
-              <div class="min-w-0 flex-1">
-                <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                  <div class="min-w-0">
-                    <div class="mb-2 flex flex-wrap gap-2">
-                      <span v-if="art.discontinuado === 'S'" class="rounded-full bg-yellow-500 px-3 py-1 text-xs font-semibold text-white">
-                        Discontinuado
-                      </span>
-                      <span v-if="art.oferta === 'S'" class="rounded-full bg-green-600 px-3 py-1 text-xs font-semibold text-white">
-                        Oferta
-                      </span>
-                    </div>
-
-                    <h3 class="text-lg font-bold text-gray-900" v-html="highlightMatch(art.nombre)"></h3>
-                    <p class="mt-1 text-sm text-gray-500">
-                      Clave:
-                      <span class="font-semibold text-gray-800" v-html="highlightMatch(art.clave)"></span>
-                    </p>
-                    <p v-if="art.oferta === 'S' && getOfferExpiry(art)" class="mt-2 text-sm font-semibold text-green-800">
-                      Vence: {{ formatDate(getOfferExpiry(art)) }}
-                    </p>
-                  </div>
-
-                  <button
-                    @click.stop="toggleFavorite(art)"
-                    class="self-start rounded-full p-1 text-gray-400 transition-colors duration-200 hover:text-red-500 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2"
-                    :class="{ 'text-red-500': art.is_favorito }"
-                    aria-label="Añadir o quitar de favoritos"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" :class="{ 'fill-current': art.is_favorito }" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                    </svg>
-                  </button>
-                </div>
-
-                <div class="mt-4 grid grid-cols-2 gap-3 text-sm lg:grid-cols-5">
-                  <div>
-                    <p class="text-gray-500">Unidad</p>
-                    <p class="font-semibold text-gray-900">{{ art.unidad }}</p>
-                  </div>
-                  <div>
-                    <p class="text-gray-500">Peso</p>
-                    <p class="font-semibold text-gray-900">{{ art.peso }}</p>
-                  </div>
-                  <div v-if="art.mts2 && parseFloat(art.mts2) > 0">
-                    <p class="text-gray-500">Mts² por caja</p>
-                    <p class="font-semibold text-blue-600">{{ formatCurrency(art.mts2) }} m²</p>
-                  </div>
-                  <div v-else>
-                    <p class="text-gray-500">IVA</p>
-                    <p class="font-semibold text-gray-900">{{ art.iva }}%</p>
-                  </div>
-                  <div>
-                    <p class="text-gray-500">Últ. Act.</p>
-                    <p class="font-semibold text-gray-900">{{ formatDate(art.ultact) }}</p>
-                  </div>
-                  <div v-if="art.mts2 && parseFloat(art.mts2) > 0">
-                    <p class="text-gray-500">IVA</p>
-                    <p class="font-semibold text-gray-900">{{ art.iva }}%</p>
-                  </div>
-                  <div class="col-span-full">
-                    <StockBadge :estado="getEstadoStock(art)" full />
-                  </div>
-                </div>
-              </div>
-
-              <div class="xl:w-72 xl:flex-shrink-0">
-                <div class="rounded-xl border border-gray-200 bg-gray-50 p-4">
-                  <div v-if="art.mostrar_precio && art.precio_lista">
-                    <p class="text-sm text-gray-500">Precio</p>
-                    <p class="mt-1 text-2xl font-bold text-red-500">$ {{ formatCurrency(art.precio_lista) }}</p>
-                  </div>
-                  <div v-else>
-                    <button
-                      v-if="art.precioError"
-                      @click="reintentarPrecio(art)"
-                      class="ui-button w-full border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 hover:bg-amber-100"
-                    >
-                      <span>Reintentar precio</span>
-                    </button>
-                    <div v-else class="ui-button w-full animate-pulse px-3 py-2 text-sm text-gray-400">
-                      <span v-if="art.consultandoPrecio">Consultando...</span>
-                      <span v-else>Cargando precio…</span>
-                    </div>
-                  </div>
-
-                  <div v-if="art.mostrar_precio && art.precio_lista" class="mt-3">
-                    <div class="grid grid-cols-[40px_minmax(64px,1fr)_40px] overflow-hidden rounded-lg border border-gray-300 bg-white">
-                      <button type="button" class="h-10 font-black text-gray-700 hover:bg-gray-100" @click="decrementQuickQuantity(art)">−</button>
-                      <input type="number" :min="getQuickStep(art)" :step="getQuickStep(art)" :value="getQuickQuantity(art)" class="h-10 w-full border-x border-gray-200 text-center text-sm font-black focus:outline-none" @change="setQuickQuantity(art, $event.target.value)" />
-                      <button type="button" class="h-10 font-black text-gray-700 hover:bg-gray-100" @click="incrementQuickQuantity(art)">+</button>
-                    </div>
-                    <p class="mt-1 text-[11px] font-semibold text-gray-500">{{ quickQuantityHelper(art) }}</p>
-                  </div>
-
-                  <button
-                    v-if="art.mostrar_precio && art.precio_lista"
-                    @click="quickAddToCart(art)"
-                    class="ui-button ui-button-primary mt-3 w-full px-4 py-3 text-sm shadow-sm"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-                    </svg>
-                    {{ isInCart(art) ? 'Actualizar pedido' : 'Agregar al pedido' }}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </article>
-        </div>
+        <!-- Lista compacta de productos -->
+        <ul v-else-if="articulos.length > 0" class="product-list ui-panel divide-y divide-gray-200" aria-label="Productos">
+          <li v-for="art in articulos" :key="art.clave">
+            <ProductRow
+              :articulo="art"
+              :nombre-html="highlightMatch(art.nombre)"
+              :clave-html="highlightMatch(art.clave)"
+              :estado-stock="getEstadoStock(art)"
+              :oferta-vence="art.oferta === 'S' ? formatDate(getOfferExpiry(art)) : ''"
+              :ultima-actualizacion="formatDate(art.ultact)"
+              :precio-texto="art.precio_lista ? formatCurrency(art.precio_lista) : ''"
+              :cantidad="getQuickQuantity(art)"
+              :en-pedido="getCartItem(art)?.cantidad ?? null"
+              @open-image="openImageModal(art)"
+              @toggle-favorite="toggleFavorite(art)"
+              @decrement="decrementQuickQuantity(art)"
+              @increment="incrementQuickQuantity(art)"
+              @set-cantidad="setQuickQuantity(art, $event)"
+              @retry-price="reintentarPrecio(art)"
+              @add="quickAddToCart(art)"
+            />
+          </li>
+        </ul>
 
         <!-- Sin resultados -->
         <EmptyState
@@ -1712,59 +1365,38 @@ onUnmounted(() => {
           </template>
         </EmptyState>
 
-        <!-- Paginación -->
-        <div v-if="!loading && totalPages > 1" class="mt-6 flex flex-col gap-4 rounded-lg border border-gray-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
-          <div class="text-sm text-gray-700">
-            Página {{ currentPage }} de {{ totalPages }}. Mostrando {{ pageStartItem }}-{{ pageEndItem }} de {{ totalItems }} artículos.
+        <!-- Pie: productos por página junto a la paginación -->
+        <div v-if="!loading && totalItems > 0" class="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-3 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+          <div class="flex flex-wrap items-center gap-3">
+            <label class="flex items-center gap-2 text-sm font-semibold text-gray-700">
+              <span>Productos por página</span>
+              <select
+                :value="pageSize"
+                class="ui-field w-auto px-2 py-1.5 text-sm"
+                @change="updatePageSize($event.target.value)"
+              >
+                <option v-for="size in pageSizeOptions" :key="size" :value="size">
+                  {{ size }}
+                </option>
+              </select>
+            </label>
+            <span class="text-xs font-semibold text-gray-500">Mostrando {{ pageStartItem }}–{{ pageEndItem }} de {{ totalItems }}</span>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button
-              :disabled="currentPage === 1"
-              @click="changePage(1)"
-              class="rounded border border-gray-300 px-3 py-2 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-75"
-            >
-              Primero
-            </button>
-            <button
-              :disabled="currentPage === 1"
-              @click="changePage(currentPage - 1)"
-              class="rounded border border-gray-300 px-4 py-2 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-75"
-            >
-              Anterior
-            </button>
+
+          <nav v-if="totalPages > 1" class="flex flex-wrap items-center gap-1.5" aria-label="Paginación de productos">
+            <button type="button" :disabled="currentPage === 1" class="rounded border border-gray-300 px-3 py-2 text-sm hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-75" @click="changePage(1)">Primero</button>
+            <button type="button" :disabled="currentPage === 1" class="rounded border border-gray-300 px-3 py-2 text-sm hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-75" @click="changePage(currentPage - 1)">Anterior</button>
             <template v-for="item in paginationItems" :key="item.value">
-              <span
-                v-if="item.type === 'ellipsis'"
-                class="px-2 py-2 text-sm font-medium text-gray-400"
-              >
-                ...
-              </span>
-              <button
-                v-else
-                @click="changePage(item.value)"
-                class="rounded border px-3 py-2 text-sm font-medium transition"
-                :class="item.value === currentPage ? 'border-red-600 bg-red-600 text-white' : 'border-gray-300 hover:bg-gray-100'"
-              >
+              <span v-if="item.type === 'ellipsis'" class="px-1 py-2 text-sm font-medium text-gray-500">...</span>
+              <button v-else type="button" class="rounded border px-3 py-2 text-sm font-medium transition" :class="item.value === currentPage ? 'border-red-600 bg-red-600 text-white' : 'border-gray-300 hover:bg-gray-100'" @click="changePage(item.value)">
                 {{ item.value }}
               </button>
             </template>
-            <button
-              :disabled="currentPage === totalPages"
-              @click="changePage(currentPage + 1)"
-              class="rounded border border-gray-300 px-4 py-2 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-75"
-            >
-              Siguiente
-            </button>
-            <button
-              :disabled="currentPage === totalPages"
-              @click="changePage(totalPages)"
-              class="rounded border border-gray-300 px-3 py-2 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-75"
-            >
-              Última
-            </button>
-          </div>
+            <button type="button" :disabled="currentPage === totalPages" class="rounded border border-gray-300 px-3 py-2 text-sm hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-75" @click="changePage(currentPage + 1)">Siguiente</button>
+            <button type="button" :disabled="currentPage === totalPages" class="rounded border border-gray-300 px-3 py-2 text-sm hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-75" @click="changePage(totalPages)">Última</button>
+          </nav>
         </div>
-        </div>
+      </div>
 
         <div class="hidden min-w-0 self-start xl:sticky xl:top-4 xl:block">
           <OrderSidebar v-model:collapsed="cartSidebarCollapsed" />
@@ -2109,135 +1741,33 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-:deep(.search-highlight) {
-  border-radius: 4px;
-  background: var(--color-highlight-bg);
-  color: var(--color-highlight-text);
-  padding: 0 2px;
+/* La lista define el ancho real disponible para cada fila: las filas la consultan
+   con container queries en vez de @media del viewport (el menú lateral cambia el ancho). */
+.product-list {
+  container-type: inline-size;
+  container-name: product-list;
 }
 
-/* Recuadro de foto de grilla y detalle: gris en claro, blanco en oscuro. */
-.product-photo-tint {
-  background-color: var(--color-gray-100);
+/* Condiciones del precio: una línea cuando entra, dos renglones cuando no. */
+.productos-panel {
+  container-type: inline-size;
+  container-name: productos-panel;
+}
+.condiciones__pago,
+.condiciones__entrega {
+  display: none;
+}
+@container productos-panel (max-width: 560px) {
+  .condiciones__completa { display: none; }
+  .condiciones__pago { display: block; }
+  .condiciones__entrega { display: block; }
 }
 
-:root[data-theme="dark"] .product-photo-tint {
-  background-color: #fff;
-}
-
-/* Altura fija para tarjetas */
-.bg-white.rounded-lg.shadow {
-  min-height: 420px;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.hover\\:scale-102:hover {
-  transform: scale(1.02);
-}
-
-/* Animación suave para ofertas */
-@keyframes gentle-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(34,197,94,0.12); }
-  50% { box-shadow: 0 8px 20px -6px rgba(34,197,94,0.18); }
-  100% { box-shadow: 0 0 0 0 rgba(34,197,94,0.12); }
-}
-.offer-animate {
-  animation: gentle-pulse 3.5s ease-in-out infinite;
-}
-.offer-expiry {
-  display: inline-block;
-  padding: 2px 6px;
-  border-radius: 6px;
-  background: rgba(34,197,94,0.08);
-  animation: gentle-pulse 4s ease-in-out infinite;
-}
-
-@media (max-width: 767px) {
-  .main-content > .space-y-6 {
-    gap: 10px;
+/* Área táctil: 36 px en celular, 30 px en escritorio. */
+@media (min-width: 768px) {
+  .touch-target {
+    min-height: 30px;
   }
-
-  .products-page-header {
-    display: none;
-  }
-
-  .mobile-search-card {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    box-shadow: var(--shadow-sticky);
-  }
-
-  .mobile-search-head {
-    padding: 8px 12px;
-  }
-
-  .mobile-search-copy h2 {
-    display: none;
-  }
-
-  /* Cuando el teclado está abierto (input con foco), colapsar
-     los chips para que los resultados queden visibles */
-  .mobile-search-card:focus-within .mobile-search-chips {
-    display: none;
-  }
-
-  .mobile-search-card:focus-within .mobile-search-head {
-    padding: 6px 12px;
-  }
-
-  .mobile-search-chips {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 6px;
-    overflow-x: auto;
-    padding-bottom: 2px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .mobile-search-chips::-webkit-scrollbar {
-    display: none;
-  }
-
-  .mobile-search-chips > * {
-    flex: 0 0 auto;
-    padding: 6px 10px;
-    border-radius: 999px;
-    white-space: nowrap;
-  }
-
-  .mobile-search-body {
-    padding: 8px 10px 10px;
-  }
-
-  .mobile-search-input input {
-    height: 44px;
-    min-width: 0;
-    padding-left: 48px;
-    font-size: 16px;
-  }
-
-  .products-view-toolbar {
-    padding: 10px 12px;
-  }
-
-  .products-view-toolbar > div:first-child p:first-child {
-    display: none;
-  }
-
-  .products-view-toolbar > div:last-child {
-    display: none;
-  }
-}
-
-/* Para truncar texto largo */
-.line-clamp-2 {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 /* Animaciones para toast */
