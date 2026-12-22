@@ -55,10 +55,10 @@
               <div>
                 <div class="grid w-36 grid-cols-[40px_1fr_40px] overflow-hidden rounded-lg border border-gray-300">
                   <button type="button" class="h-11 text-lg font-black hover:bg-gray-100" @click="decrement(item)">−</button>
-                  <input type="number" :min="stepFor(item)" :step="stepFor(item)" :value="item.cantidad" class="h-11 w-full border-x border-gray-200 text-center text-base font-black focus:outline-none" @change="setQuantity(item, $event.target.value)">
+                  <input type="number" :min="pasoCantidad(item.articulo)" :step="pasoCantidad(item.articulo)" :value="item.cantidad" class="h-11 w-full border-x border-gray-200 text-center text-base font-black focus:outline-none" @change="setQuantity(item, $event.target.value)">
                   <button type="button" class="h-11 text-lg font-black hover:bg-gray-100" @click="increment(item)">+</button>
                 </div>
-                <p v-if="isM2(item)" class="mt-1 text-[11px] font-semibold text-gray-500">{{ boxLabel(item) }}</p>
+                <p v-if="esM2(item.articulo)" class="mt-1 text-[11px] font-semibold text-gray-500">{{ boxLabel(item) }}</p>
               </div>
               <p class="pb-2 text-sm font-black text-gray-950">$ {{ money(item.subtotal) }}</p>
             </div>
@@ -81,7 +81,7 @@
 
           <div class="mt-3 grid grid-cols-[auto_1fr] gap-2">
             <button type="button" class="rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm font-bold text-gray-700" @click="cart.clear()">Vaciar</button>
-            <RouterLink to="/revisar-pedido" class="flex items-center justify-center rounded-lg bg-red-600 px-4 py-3 text-sm font-black text-white" @click="closeDrawer">Revisar pedido →</RouterLink>
+            <RouterLink to="/carrito" class="flex items-center justify-center rounded-lg bg-red-600 px-4 py-3 text-sm font-black text-white" @click="closeDrawer">Revisar pedido →</RouterLink>
           </div>
         </footer>
       </template>
@@ -92,33 +92,22 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { cart } from '@/services/cart'
+import { cajasPara, esM2, normalizarCantidad, pasoCantidad, pesoItem, restarPaso, sumarPaso } from '@/utils/cantidades'
 
 const open = ref(false)
 const closeButton = ref(null)
 
 const money = (value) => new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value) || 0)
-const isM2 = (item) => (item.articulo.campoa1 || '').toLowerCase() === 'a' && Number(item.articulo.mts2) > 0
-const stepFor = (item) => isM2(item) ? Number(item.articulo.mts2) : 1
-const normalize = (item, value) => {
-  const step = stepFor(item)
-  const parsed = Number(value)
-  if (!Number.isFinite(parsed) || parsed <= 0) return step
-  if (isM2(item)) return Number((Math.max(step, Math.ceil(parsed / step) * step)).toFixed(3))
-  return Math.max(1, parsed)
-}
-const setQuantity = (item, value) => cart.updateQuantity(item.articulo.clave, normalize(item, value))
-const increment = (item) => setQuantity(item, Number(item.cantidad) + stepFor(item))
-const decrement = (item) => setQuantity(item, Math.max(stepFor(item), Number(item.cantidad) - stepFor(item)))
+const setQuantity = (item, value) => cart.updateQuantity(item.articulo.clave, normalizarCantidad(item.articulo, value))
+const increment = (item) => setQuantity(item, sumarPaso(item.articulo, item.cantidad))
+const decrement = (item) => setQuantity(item, restarPaso(item.articulo, item.cantidad))
 const boxLabel = (item) => {
-  const step = stepFor(item)
-  const boxes = Math.round(Number(item.cantidad) / step)
-  return `${boxes} caja${boxes === 1 ? '' : 's'} · ${step} m²/caja`
+  const paso = pasoCantidad(item.articulo)
+  const boxes = cajasPara(item.cantidad, paso)
+  return `${boxes} caja${boxes === 1 ? '' : 's'} · ${paso} m²/caja`
 }
 
-const totalWeight = computed(() => cart.items.reduce((total, item) => {
-  const peso = Number(item.articulo.peso) || 0
-  return total + (isM2(item) ? (Number(item.cantidad) / stepFor(item)) * peso : Number(item.cantidad) * peso)
-}, 0))
+const totalWeight = computed(() => cart.items.reduce((total, item) => total + pesoItem(item), 0))
 const weightLabel = computed(() => new Intl.NumberFormat('es-AR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(totalWeight.value))
 
 const openDrawer = async () => {

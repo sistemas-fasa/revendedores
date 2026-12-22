@@ -19,6 +19,7 @@ import LoadingState from '@/components/ui/LoadingState.vue'
 import PromoAniversario from '@/components/PromoAniversario.vue'
 import { formatDate } from '@/utils/fechas.js'
 import { etiquetaConConteo } from '@/utils/menu.js'
+import { cajasPara, esM2, normalizarCantidad, pasoCantidad, restarPaso, sumarPaso } from '@/utils/cantidades'
 import { useAuthStore } from '@/stores/auth'
 
 const authStore = useAuthStore()
@@ -231,7 +232,7 @@ const getEstadoStock = (art) => {
   return ef <= min ? 'amarillo' : 'verde'
 }
 
-const esTipoSuperficie = (art) => (art?.campoa1 || '').toLowerCase() === 'a' && parseFloat(art?.mts2) > 0
+const esTipoSuperficie = (art) => esM2(art)
 
 // Bloquea sin stock; en m² no compara cantidades (unidad distinta al stock)
 const validarStock = (articulo, cantidad) => {
@@ -919,7 +920,7 @@ const cerrarModalCarrito = () => {
 const calcularCantidadPorSuperficie = () => {
   if (modalCarrito.value.tipo === 'A' && modalCarrito.value.articulo?.mts2 > 0 && modalCarrito.value.superficie > 0) {
     // Calcular cantidad de cajas necesarias (siempre redondear hacia arriba)
-    const cajas = Math.ceil(modalCarrito.value.superficie / modalCarrito.value.articulo.mts2)
+    const cajas = cajasPara(modalCarrito.value.superficie, modalCarrito.value.articulo.mts2)
     modalCarrito.value.cantidad = cajas
     
     // Calcular subtotal
@@ -943,10 +944,10 @@ const agregarAlCarrito = () => {
   // Validación especial para tipo A con mts2: asegurar que la superficie sea múltiplo
   if (modalCarrito.value.tipo === 'A' && modalCarrito.value.articulo.mts2 > 0 && modalCarrito.value.superficie > 0) {
     // Recalcular la cantidad de cajas necesarias para cubrir la superficie
-    const cajasNecesarias = Math.ceil(modalCarrito.value.superficie / modalCarrito.value.articulo.mts2)
-    
+    const cajasNecesarias = cajasPara(modalCarrito.value.superficie, modalCarrito.value.articulo.mts2)
+
     // Calcular la superficie real que se cubrirá (múltiplo exacto)
-    superficieReal = cajasNecesarias * modalCarrito.value.articulo.mts2
+    superficieReal = normalizarCantidad(modalCarrito.value.articulo, cajasNecesarias * modalCarrito.value.articulo.mts2)
     
     // La cantidad a agregar es la superficie total en m² (no las cajas)
     cantidadAAgregar = superficieReal
@@ -979,7 +980,7 @@ const agregarAlCarrito = () => {
   const campoa1Lower = (modalCarrito.value.articulo.campoa1 || '').toLowerCase()
   
   if (modalCarrito.value.tipo === 'A' && modalCarrito.value.superficie > 0) {
-    const cajas = Math.ceil(modalCarrito.value.superficie / modalCarrito.value.articulo.mts2)
+    const cajas = cajasPara(modalCarrito.value.superficie, modalCarrito.value.articulo.mts2)
     mensaje = `${superficieReal.toFixed(2)} m² agregados al carrito (${cajas} caja${cajas > 1 ? 's' : ''})`
   } else if (campoa1Lower === 'c' && modalCarrito.value.peso > 0) {
     // Para campoa1='c': mostrar cantidad de artículos y peso total
@@ -1060,11 +1061,7 @@ const quickQuantities = ref({})
 const getCartItem = (articulo) => cart.items.find(item => item.articulo.clave === articulo.clave)
 const isInCart = (articulo) => Boolean(getCartItem(articulo))
 
-const getQuickStep = (articulo) => {
-  const campoa1 = (articulo.campoa1 || '').toLowerCase()
-  const mts2 = parseFloat(articulo.mts2) || 0
-  return campoa1 === 'a' && mts2 > 0 ? mts2 : 1
-}
+const getQuickStep = (articulo) => pasoCantidad(articulo)
 
 const getQuickQuantity = (articulo) => {
   const stored = quickQuantities.value[articulo.clave]
@@ -1075,25 +1072,17 @@ const getQuickQuantity = (articulo) => {
 }
 
 const setQuickQuantity = (articulo, value) => {
-  const step = getQuickStep(articulo)
-  const parsed = Number(value)
-  let next = Number.isFinite(parsed) && parsed > 0 ? parsed : step
-  if ((articulo.campoa1 || '').toLowerCase() === 'a' && step > 0) {
-    next = Math.max(step, Math.ceil(next / step) * step)
-  } else {
-    next = Math.max(1, next)
-  }
-  quickQuantities.value = { ...quickQuantities.value, [articulo.clave]: Number(next.toFixed(3)) }
+  const next = normalizarCantidad(articulo, value)
+  quickQuantities.value = { ...quickQuantities.value, [articulo.clave]: next }
 }
 
-const incrementQuickQuantity = (articulo) => setQuickQuantity(articulo, getQuickQuantity(articulo) + getQuickStep(articulo))
-const decrementQuickQuantity = (articulo) => setQuickQuantity(articulo, Math.max(getQuickStep(articulo), getQuickQuantity(articulo) - getQuickStep(articulo)))
+const incrementQuickQuantity = (articulo) => setQuickQuantity(articulo, sumarPaso(articulo, getQuickQuantity(articulo)))
+const decrementQuickQuantity = (articulo) => setQuickQuantity(articulo, restarPaso(articulo, getQuickQuantity(articulo)))
 
 const quickQuantityHelper = (articulo) => {
-  const campoa1 = (articulo.campoa1 || '').toLowerCase()
-  const mts2 = parseFloat(articulo.mts2) || 0
-  if (campoa1 === 'a' && mts2 > 0) {
-    const cajas = Math.round(getQuickQuantity(articulo) / mts2)
+  if (esM2(articulo)) {
+    const mts2 = pasoCantidad(articulo)
+    const cajas = cajasPara(getQuickQuantity(articulo), mts2)
     return `${cajas} caja${cajas === 1 ? '' : 's'} · ${mts2} m²/caja`
   }
   return isInCart(articulo) ? `En pedido: ${getCartItem(articulo).cantidad}` : ''

@@ -271,6 +271,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import api from '../services/api';
 import { cart } from '../services/cart';
+import { normalizarCantidad } from '@/utils/cantidades';
 import ActionButton from '@/components/ui/ActionButton.vue';
 import EmptyState from '@/components/ui/EmptyState.vue';
 import LoadingState from '@/components/ui/LoadingState.vue';
@@ -448,7 +449,7 @@ const reordenar = async (pedido) => {
 
     // Conservar el carrito anterior si no se pueden recuperar todos los artículos.
     cart.clear();
-    articulos.forEach(item => cart.add(item.articulo, item.cantidad));
+    articulos.forEach(item => cart.add(item.articulo, normalizarCantidad(item.articulo, item.cantidad)));
     
     showNotification(`${pedido.items.length} productos agregados al carrito`, 'success');
     
