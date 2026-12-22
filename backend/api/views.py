@@ -27,7 +27,7 @@ from datetime import timedelta
 from rest_framework.permissions import IsAuthenticated, IsAdminUser
 from rest_framework import filters
 
-from .models import Articulos, Cliente, FormaPago, Favorito, ArticuloDestacado, ArticuloOculto, Busqueda, Pedido, RegistroSesion, BonificacionCliente, ConsultaPrecio, ArticuloVista, LinkOpen, ShortTrackingLink
+from .models import Articulos, Cliente, FormaPago, Favorito, ArticuloDestacado, ArticuloOculto, Busqueda, Pedido, RegistroSesion, BonificacionCliente, ConsultaPrecio, ArticuloVista, LinkOpen, ShortTrackingLink, ProductoAbierto
 from .serializers import ArticuloSerializer, FormaPagoSerializer, FavoritoSerializer, ArticuloDestacadoSerializer, ArticuloOcultoSerializer, BusquedaSerializer, PedidoSerializer
 from .constants import TIPOS_COMPROBANTE
 from .fechas import esta_vencido, formatear_fecha
@@ -377,6 +377,55 @@ def track_articulos_view(request):
     )
 
     return Response({'success': True})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def registrar_producto_abierto(request):
+    """Registra la apertura del detalle o de la foto de un producto."""
+    if request.user.is_staff:
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    datos = request.data if isinstance(request.data, dict) else {}
+    tipo = datos.get('tipo')
+    if tipo not in dict(ProductoAbierto.TIPO_CHOICES):
+        return Response({'error': 'Tipo no válido'}, status=status.HTTP_400_BAD_REQUEST)
+
+    clave = datos.get('clave')
+    if not isinstance(clave, str) or not clave.strip() or len(clave) > 12:
+        return Response({'error': 'Clave no válida'}, status=status.HTTP_400_BAD_REQUEST)
+
+    articulo = Articulos.objects.filter(
+        clave=clave, empresa_id=settings.EMPRESA_ID, visible='S').first()
+    if articulo is None:
+        return Response({'error': 'Artículo no encontrado'}, status=status.HTTP_404_NOT_FOUND)
+
+    cliente = getattr(request.user, 'cliente', None)
+    ahora = timezone.now()
+    filtros = {
+        'usuario': request.user,
+        'articulo': articulo,
+        'tipo': tipo,
+        'fecha': timezone.localdate(),
+    }
+
+    try:
+        with transaction.atomic():
+            existente = ProductoAbierto.objects.filter(**filtros).first()
+            if existente is None:
+                ProductoAbierto.objects.create(
+                    **filtros, cliente=cliente, veces=1,
+                    primera_vez=ahora, ultima_vez=ahora,
+                )
+            else:
+                ProductoAbierto.objects.filter(pk=existente.pk).update(
+                    veces=models.F('veces') + 1, ultima_vez=ahora)
+    except IntegrityError:
+        # Otra solicitud simultánea creó la fila del día: reintentar como actualización.
+        ProductoAbierto.objects.filter(**filtros).update(
+            veces=models.F('veces') + 1, ultima_vez=ahora)
+
+    return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @api_view(['GET'])

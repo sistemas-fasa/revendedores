@@ -31,6 +31,7 @@ urlpatterns = [
     path('formas-pago/', views.FormasPagoView.as_view(), name='formas-pago'),
     path('keep-alive/', views.keep_alive, name='keep_alive'),
     path('track-articulos-view/', views.track_articulos_view, name='track-articulos-view'),
+    path('productos-abiertos/', views.registrar_producto_abierto, name='producto-abierto'),
     path('track/', views.track_redirect, name='track_redirect'),
     path('track-pixel/', views.track_pixel, name='track_pixel'),
     path('track-preview/', views.track_preview, name='track_preview'),

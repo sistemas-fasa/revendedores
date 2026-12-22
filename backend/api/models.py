@@ -466,6 +466,40 @@ class ArticuloVista(models.Model):
         return f"{self.usuario.username} - {self.tipo} - {self.fecha_hora.strftime('%Y-%m-%d %H:%M')}"
 
 
+class ProductoAbierto(models.Model):
+    TIPO_CHOICES = [
+        ('detalle', 'Detalle'),
+        ('foto', 'Foto'),
+    ]
+
+    usuario = models.ForeignKey(User, on_delete=models.CASCADE, related_name='productos_abiertos')
+    cliente = models.ForeignKey(Cliente, on_delete=models.SET_NULL, null=True, blank=True)
+    articulo = models.ForeignKey(Articulos, on_delete=models.CASCADE, related_name='aperturas')
+    tipo = models.CharField(max_length=10, choices=TIPO_CHOICES)
+    fecha = models.DateField(verbose_name='Fecha')
+    veces = models.PositiveIntegerField(default=1)
+    primera_vez = models.DateTimeField()
+    ultima_vez = models.DateTimeField()
+
+    class Meta:
+        verbose_name = 'Producto abierto'
+        verbose_name_plural = 'Productos abiertos'
+        ordering = ['-ultima_vez']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['usuario', 'articulo', 'tipo', 'fecha'],
+                name='uniq_producto_abierto_dia',
+            ),
+        ]
+        indexes = [
+            models.Index(fields=['cliente', 'ultima_vez'], name='idx_prod_abierto_cliente'),
+            models.Index(fields=['ultima_vez'], name='idx_prod_abierto_ultima'),
+        ]
+
+    def __str__(self):
+        return f"{self.usuario.username} - {self.articulo_id} - {self.tipo} - {self.fecha} ({self.veces})"
+
+
 class CarritoTemporal(models.Model):
     """
     Modelo para almacenar carritos temporales de clientes.

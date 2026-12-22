@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import BonificacionCliente, Cliente, FormaPago, Localidades, Articulos, ArticuloDestacado, ArticuloOculto, ExportEvent, LinkOpen, OfertaEnviada
+from .models import BonificacionCliente, Cliente, FormaPago, Localidades, Articulos, ArticuloDestacado, ArticuloOculto, ExportEvent, LinkOpen, OfertaEnviada, ProductoAbierto
 
 # Register your models here.
 
@@ -73,3 +73,23 @@ class LinkOpenAdmin(admin.ModelAdmin):
 
 
 admin.site.register(LinkOpen, LinkOpenAdmin)
+
+
+class ProductoAbiertoAdmin(admin.ModelAdmin):
+    list_display = ('fecha', 'cliente', 'usuario', 'articulo', 'tipo', 'veces', 'ultima_vez')
+    list_filter = ('tipo', 'fecha')
+    search_fields = ('cliente__nombre', 'cliente__numero_cliente', 'articulo__clave', 'articulo__nombre')
+    list_select_related = ('cliente', 'usuario', 'articulo')
+    ordering = ('-ultima_vez',)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+admin.site.register(ProductoAbierto, ProductoAbiertoAdmin)

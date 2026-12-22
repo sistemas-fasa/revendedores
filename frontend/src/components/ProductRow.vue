@@ -54,7 +54,7 @@
           class="product-row__detail"
           :aria-expanded="expandido ? 'true' : 'false'"
           :aria-controls="detalleId"
-          @click="expandido = !expandido"
+          @click="alternarDetalle"
         >
           Ver detalle
           <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 transition-transform" :class="{ 'rotate-180': expandido }" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -172,13 +172,19 @@ const props = defineProps({
   enPedido: { type: [Number, String], default: null },
 })
 
-defineEmits(['open-image', 'toggle-favorite', 'decrement', 'increment', 'set-cantidad', 'retry-price', 'add'])
+const emit = defineEmits(['open-image', 'open-detail', 'toggle-favorite', 'decrement', 'increment', 'set-cantidad', 'retry-price', 'add'])
 
 const uid = useId()
 const tituloId = `${uid}-nombre`
 const detalleId = `${uid}-detalle`
 
 const expandido = ref(false)
+
+function alternarDetalle() {
+  expandido.value = !expandido.value
+  // Solo al desplegar: cerrar no es una apertura.
+  if (expandido.value) emit('open-detail')
+}
 
 const esOferta = computed(() => props.articulo?.oferta === 'S')
 const esDiscontinuado = computed(() => props.articulo?.discontinuado === 'S')

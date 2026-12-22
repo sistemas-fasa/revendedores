@@ -21,9 +21,19 @@ import { formatDate } from '@/utils/fechas.js'
 import { etiquetaConConteo } from '@/utils/menu.js'
 import { FILTROS_CATALOGO, filtroActivo, parametrosCatalogo } from '@/utils/filtrosCatalogo.js'
 import { cajasPara, esM2, normalizarCantidad, pasoCantidad, restarPaso, sumarPaso } from '@/utils/cantidades'
+import { crearRegistrador } from '@/utils/productosAbiertos.js'
 import { useAuthStore } from '@/stores/auth'
 
 const authStore = useAuthStore()
+
+// Registro silencioso de productos abiertos: no bloquea ni avisa nada.
+// Para staff no se envía nada (el panel de staff no registra sus propias vistas).
+const registrarProductoAbierto = crearRegistrador({
+  enviar: ({ clave, tipo }) => {
+    if (authStore.user?.is_staff) return null
+    return api.post('/api/productos-abiertos/', { clave, tipo })
+  },
+})
 
 // Estado del modal de imagen
 const showImageModal = ref(false)
@@ -880,6 +890,7 @@ const openImageModal = (articulo) => {
   }
   selectedArticulo.value = articulo
   showImageModal.value = true
+  registrarProductoAbierto(articulo.clave, 'foto')
 }
 
 // Cerrar modal de imagen
@@ -1353,6 +1364,7 @@ onUnmounted(() => {
               :cantidad="getQuickQuantity(art)"
               :en-pedido="getCartItem(art)?.cantidad ?? null"
               @open-image="openImageModal(art)"
+              @open-detail="registrarProductoAbierto(art.clave, 'detalle')"
               @toggle-favorite="toggleFavorite(art)"
               @decrement="decrementQuickQuantity(art)"
               @increment="incrementQuickQuantity(art)"
