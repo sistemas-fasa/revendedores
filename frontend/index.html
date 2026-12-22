@@ -22,11 +22,6 @@
         } catch (error) {
           theme = 'dark'
         }
-        var path = window.location.pathname
-        // Pantallas de ingreso: siempre claras (el router lo confirma después).
-        if (path === '/login' || path === '/activar' || path.indexOf('/recuperar/') === 0) {
-          theme = 'light'
-        }
         document.documentElement.setAttribute('data-theme', theme)
         var meta = document.querySelector('meta[name="theme-color"]')
         if (meta) meta.setAttribute('content', theme === 'light' ? '#ffffff' : '#15171a')
