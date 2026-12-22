@@ -21,6 +21,7 @@
       >{{ nombre || pedido.usuario_nombre }}</RouterLink>
       <span v-else class="font-semibold text-gray-900">{{ nombre || pedido.usuario_nombre }}</span>
       <span v-if="numero" class="text-xs text-gray-600">N° {{ numero }}</span>
+      <span v-if="notas" class="pedido-fila__notas">{{ notas }}</span>
     </div>
 
     <p class="pedido-fila__meta pedido-fila__fecha">{{ formatDateTime(pedido.fecha_creacion) }}</p>
@@ -50,7 +51,8 @@
 </template>
 
 <script setup>
-import { ESTADOS_PEDIDO, formatDateTime, formatearMoneda, hayFalloCorreo, nombreClientePedido, numeroClientePedido } from '@/utils/staff'
+import { computed } from 'vue'
+import { ESTADOS_PEDIDO, formatDateTime, formatearMoneda, hayFalloCorreo, nombreClientePedido, numeroClientePedido, textoCantidadNotas } from '@/utils/staff'
 
 const props = defineProps({
   pedido: { type: Object, required: true },
@@ -62,6 +64,7 @@ const emit = defineEmits(['abrir', 'cambio-estado'])
 
 const nombre = nombreClientePedido(props.pedido)
 const numero = numeroClientePedido(props.pedido)
+const notas = computed(() => textoCantidadNotas(props.pedido.notas_cantidad))
 
 // El selector vuelve al estado conocido: el padre lo actualiza al guardar.
 const alCambiarEstado = (evento) => {
@@ -97,6 +100,16 @@ const alCambiarEstado = (evento) => {
 .pedido-fila__fecha { grid-area: fecha; }
 .pedido-fila__entrega { grid-area: entrega; }
 .pedido-fila__total { grid-area: total; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--color-text); }
+.pedido-fila__notas {
+  border: 1px solid var(--color-blue-200);
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-blue-800);
+  background: var(--color-blue-100);
+  white-space: nowrap;
+}
 .pedido-fila__estado { grid-area: estado; min-width: 160px; }
 .pedido-fila__alerta {
   grid-area: alerta;

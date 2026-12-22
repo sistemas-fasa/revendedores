@@ -4,22 +4,37 @@ import assert from 'node:assert/strict'
 import {
   ESTADOS_PEDIDO,
   ESTADOS_POR_ATENDER,
+  MAXIMO_GUIA,
+  MAXIMO_REACTIVACION,
+  agregarASeleccion,
   agruparActividadPorDia,
+  armarCuerpoEnvio,
   armarParametrosActividad,
+  armarParametrosActividadGeneral,
   armarParametrosClientes,
+  armarParametrosInactivos,
   armarParametrosPedidos,
+  armarParametrosResumenActividad,
   correosDePedido,
   diaEnArgentina,
   esPorAtender,
   estadosEnCurso,
   etiquetaDia,
   formatDateTime,
+  formatHora,
   formatearCantidad,
   hayFalloCorreo,
+  motivoNoElegible,
+  motivoNoElegibleGuia,
   nombreClientePedido,
   numeroClientePedido,
+  puedeRecibirCorreo,
+  puedeRecibirGuia,
+  textoCantidadNotas,
+  textoResumen,
   textoCorreo,
   textoEstado,
+  validarNota,
 } from '../src/utils/staff.js'
 import { menuAdministracion, seccionActiva } from '../src/utils/menu.js'
 
@@ -177,4 +192,103 @@ test('seccionActiva reconoce la ficha del cliente y las pantallas nuevas', () =>
   assert.equal(seccionActiva('/staff/pedidos'), 'administracion')
   assert.equal(seccionActiva('/staff/pedidos?cliente=3'), 'administracion')
   assert.equal(seccionActiva('/staff'), null)
+})
+
+test('formatHora muestra la hora de Argentina en 24 horas', () => {
+  assert.equal(formatHora('2026-12-22T20:06:00Z'), '17:06')
+  assert.equal(formatHora('2026-12-23T02:59:00Z'), '23:59')
+  assert.equal(formatHora(''), '')
+  assert.equal(formatHora('no es fecha'), '')
+})
+
+test('validarNota recorta, exige texto y respeta los 1000 caracteres', () => {
+  assert.deepEqual(validarNota('  Hola  '), { valida: true, texto: 'Hola', error: '' })
+  assert.equal(validarNota('   ').valida, false)
+  assert.equal(validarNota(undefined).valida, false)
+  assert.equal(validarNota('a'.repeat(1000)).valida, true)
+  const largo = validarNota('a'.repeat(1001))
+  assert.equal(largo.valida, false)
+  assert.match(largo.error, /1000/)
+})
+
+test('textoCantidadNotas singular, plural y vacío', () => {
+  assert.equal(textoCantidadNotas(0), '')
+  assert.equal(textoCantidadNotas(null), '')
+  assert.equal(textoCantidadNotas(1), '1 nota')
+  assert.equal(textoCantidadNotas(2), '2 notas')
+})
+
+test('armarParametrosActividadGeneral suma cliente e incluir_staff', () => {
+  assert.deepEqual(
+    armarParametrosActividadGeneral({ tipo: 'ingreso', desde: '2026-03-10', cliente: 5, incluirStaff: true, limite: 30 }),
+    { tipo: 'ingreso', desde: '2026-03-10', cliente: 5, incluir_staff: '1', limite: 30 }
+  )
+  assert.deepEqual(armarParametrosActividadGeneral({}), {})
+  assert.deepEqual(armarParametrosResumenActividad({ dia: '2026-03-10' }), { dia: '2026-03-10' })
+  assert.deepEqual(armarParametrosResumenActividad({}), {})
+})
+
+test('armarParametrosInactivos arma los filtros de la pantalla', () => {
+  assert.deepEqual(
+    armarParametrosInactivos({ dias: 60, search: ' ana ', soloConEmail: true, page: 2, pageSize: 20 }),
+    { dias: 60, search: 'ana', solo_con_email: '1', page: 2, page_size: 20 }
+  )
+  assert.deepEqual(armarParametrosInactivos({ soloConEmail: false }), { solo_con_email: '0' })
+})
+
+test('solo se puede invitar a quien tiene email y no pidió la baja', () => {
+  assert.equal(puedeRecibirCorreo({ email: 'a@b.com' }), true)
+  assert.equal(puedeRecibirCorreo({ email: 'a@b.com', recibe_ofertas_email: false }), false)
+  assert.equal(puedeRecibirCorreo({ email: '' }), false)
+  assert.equal(motivoNoElegible({ email: '' }), 'Sin email')
+  assert.equal(motivoNoElegible({ email: 'a@b.com', recibe_ofertas_email: false }), 'Pidió la baja')
+  assert.equal(motivoNoElegible({ email: 'a@b.com' }), '')
+})
+
+test('la guía de vuelta solo se puede enviar a quien volvió', () => {
+  assert.equal(puedeRecibirGuia({ cliente_id: 1, volvio: true, email: 'a@b.com' }), true)
+  assert.equal(puedeRecibirGuia({ cliente_id: 1, volvio: false, email: 'a@b.com' }), false)
+  assert.equal(puedeRecibirGuia({ cliente_id: 1, email: 'a@b.com' }), false)
+  assert.equal(motivoNoElegibleGuia({ cliente_id: 1, volvio: false, email: 'a@b.com' }), 'Todavía no volvió')
+  assert.equal(motivoNoElegibleGuia({ volvio: true, email: 'a@b.com' }), 'Sin cliente')
+  assert.equal(motivoNoElegibleGuia({ cliente_id: 1, volvio: true, email: '' }), 'Sin email')
+  assert.equal(
+    motivoNoElegibleGuia({ cliente_id: 1, volvio: true, email: 'a@b.com', recibe_ofertas_email: false }),
+    'Pidió la baja'
+  )
+  assert.equal(motivoNoElegibleGuia({ cliente_id: 1, volvio: true, email: 'a@b.com' }), '')
+})
+
+test('agregarASeleccion respeta el máximo y cuenta los que no entraron', () => {
+  const parcial = agregarASeleccion(new Set([1]), [1, 2, 3], 2)
+  assert.deepEqual([...parcial.seleccion], [1, 2])
+  assert.equal(parcial.agregados, 1)
+  assert.equal(parcial.bloqueados, 1)
+
+  const lleno = agregarASeleccion(new Set([1, 2]), [2, 3, 4], 2)
+  assert.deepEqual([...lleno.seleccion], [1, 2])
+  assert.equal(lleno.agregados, 0)
+  assert.equal(lleno.bloqueados, 2)
+
+  const max200 = agregarASeleccion(new Set(), Array.from({ length: 201 }, (_, indice) => indice + 1), MAXIMO_REACTIVACION)
+  assert.equal(max200.seleccion.size, 200)
+  assert.equal(max200.bloqueados, 1)
+  assert.equal(MAXIMO_REACTIVACION, 200)
+  assert.equal(MAXIMO_GUIA, 100)
+})
+
+test('textoResumen muestra "—" sin dato y el número cuando llegó', () => {
+  assert.equal(textoResumen(null), '—')
+  assert.equal(textoResumen(undefined), '—')
+  assert.equal(textoResumen(0), '0')
+  assert.equal(textoResumen(12), '12')
+})
+
+test('armarCuerpoEnvio copia los ids y agrega días si vienen', () => {
+  const ids = [1, 2]
+  const cuerpo = armarCuerpoEnvio(ids, 30)
+  assert.deepEqual(cuerpo, { cliente_ids: [1, 2], dias: 30 })
+  ids.push(3)
+  assert.deepEqual(cuerpo.cliente_ids, [1, 2])
+  assert.deepEqual(armarCuerpoEnvio([5]), { cliente_ids: [5] })
 })

@@ -50,6 +50,8 @@
 
     <p class="detalle__total">Total: <span>$ {{ formatearMoneda(pedido.total) }}</span></p>
 
+    <PedidoNotas :pedido="pedido" @nota-agregada="$emit('nota-agregada', pedido)" />
+
     <section aria-labelledby="correos-pedido">
       <h4 id="correos-pedido" class="detalle__subtitulo">Correos de notificación</h4>
       <ul class="detalle__correos">
@@ -89,13 +91,14 @@ import {
   textoCorreo,
   textoEstado,
 } from '@/utils/staff'
+import PedidoNotas from '@/components/staff/PedidoNotas.vue'
 
 const props = defineProps({
   pedido: { type: Object, required: true },
   enviando: { type: String, default: '' },
 })
 
-defineEmits(['reenviar'])
+defineEmits(['reenviar', 'nota-agregada'])
 
 const items = computed(() => props.pedido.items || [])
 const correos = computed(() => correosDePedido(props.pedido))

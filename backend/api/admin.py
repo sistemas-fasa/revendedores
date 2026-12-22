@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import BonificacionCliente, Cliente, FormaPago, Localidades, Articulos, ArticuloDestacado, ArticuloOculto, ExportEvent, LinkOpen, OfertaEnviada, ProductoAbierto
+from .models import BonificacionCliente, Cliente, FormaPago, Localidades, Articulos, ArticuloDestacado, ArticuloOculto, ExportEvent, LinkOpen, OfertaEnviada, PedidoNota, ProductoAbierto
 
 # Register your models here.
 
@@ -93,3 +93,23 @@ class ProductoAbiertoAdmin(admin.ModelAdmin):
 
 
 admin.site.register(ProductoAbierto, ProductoAbiertoAdmin)
+
+
+class PedidoNotaAdmin(admin.ModelAdmin):
+    """Notas internas: solo lectura, se escriben desde el panel de staff."""
+    list_display = ('pedido', 'autor_nombre', 'creada', 'texto')
+    search_fields = ('pedido__id', 'autor_nombre', 'texto')
+    list_filter = ('creada',)
+    ordering = ('-creada',)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+admin.site.register(PedidoNota, PedidoNotaAdmin)

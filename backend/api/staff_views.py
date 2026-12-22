@@ -5,18 +5,31 @@ from rest_framework.response import Response
 from django.utils import timezone
 from django.db import models, transaction
 from django.db.models import Count, Sum, F
-from datetime import timedelta, datetime
+from datetime import timedelta, datetime, time
 from .models import RegistroSesion, Articulos, Favorito, Pedido, Busqueda, Cliente, Localidades, FormaPago, ArticuloVista, BotConversationLog
-from .models import LinkOpen
+from .models import LinkOpen, PedidoNota
 from .serializers import ArticuloStaffSerializer, BusquedaCountSerializer
 from django.contrib.auth.models import User
 from .serializers import ExportEventSerializer
 from .models import ExportEvent
 from django.db.models import Q, Max, OuterRef, Subquery
 from django.db.models.functions import TruncDate
+from zoneinfo import ZoneInfo
 import logging
 
 logger = logging.getLogger('api')
+
+ZONA_AR = ZoneInfo('America/Argentina/Buenos_Aires')
+
+
+def _hoy_argentina():
+    return timezone.now().astimezone(ZONA_AR).date()
+
+
+def _inicio_dia_argentina(dia=None):
+    """Medianoche de Argentina (con horario de verano si correspondiera)."""
+    dia = dia or _hoy_argentina()
+    return datetime.combine(dia, time.min, tzinfo=ZONA_AR)
 
 
 @api_view(['GET'])
@@ -106,8 +119,8 @@ class SalesSummaryView(APIView):
         # Obtener filtro de usuario si está presente
         filtro_usuario = request.query_params.get('usuario')
         
-        # Query base para pedidos
-        pedidos_query = Pedido.objects.all()
+        # Query base para pedidos: los cancelados no son ventas.
+        pedidos_query = Pedido.objects.exclude(estado='CANCELADO')
         
         # Aplicar filtro de usuario si está presente
         if filtro_usuario:
@@ -116,7 +129,7 @@ class SalesSummaryView(APIView):
         total_orders = pedidos_query.count()
         total_sales = pedidos_query.aggregate(total_sum=Sum('total'))['total_sum']
 
-        end_date = datetime.now()
+        end_date = timezone.now()
         start_date = end_date - timedelta(days=30)
 
         sales_last_30_days = pedidos_query.filter(
@@ -162,27 +175,27 @@ class DailySalesView(APIView):
         # Obtener filtro de usuario si está presente
         filtro_usuario = request.query_params.get('usuario')
         
-        end_date = datetime.now()
+        end_date = timezone.now()
         start_date = end_date - timedelta(days=30)
 
-        # Query base para pedidos con filtro de fecha
+        # Query base para pedidos con filtro de fecha; los cancelados no cuentan.
         pedidos_query = Pedido.objects.filter(
             fecha_creacion__range=(start_date, end_date)
-        )
+        ).exclude(estado='CANCELADO')
         
         # Aplicar filtro de usuario si está presente
         if filtro_usuario:
             pedidos_query = pedidos_query.filter(user__username=filtro_usuario)
 
-        # Agrupar por fecha y sumar el total
-        daily_data = pedidos_query.extra(
-            select={'day': 'date(fecha_creacion)'}
-        ).values('day').annotate(
-            total_ventas=Sum('total')
-        ).order_by('day')
+        # Agrupar por día de Argentina en Python: `date()` en SQL usa UTC y
+        # lo vendido después de las 21:00 caía en el día siguiente.
+        totales_por_dia = {}
+        for fecha_creacion, total in pedidos_query.values_list('fecha_creacion', 'total'):
+            dia = timezone.localtime(fecha_creacion, ZONA_AR).date().isoformat()
+            totales_por_dia[dia] = totales_por_dia.get(dia, 0.0) + float(total or 0)
 
-        dates = [entry['day'] for entry in daily_data]
-        sales = [float(entry['total_ventas']) for entry in daily_data]
+        dates = sorted(totales_por_dia)
+        sales = [totales_por_dia[dia] for dia in dates]
 
         if filtro_usuario:
             print(f"🔍 Ventas diarias filtradas por usuario: {filtro_usuario}")
@@ -220,7 +233,7 @@ def session_metrics(request):
 
     # ✅ Convertir a hora local para contar correctamente
     for sesion in sesiones:
-        hora_local = timezone.localtime(sesion.inicio_sesion).hour
+        hora_local = timezone.localtime(sesion.inicio_sesion, ZONA_AR).hour
         sesiones_por_hora[hora_local] += 1
 
     dias = 30
@@ -228,7 +241,7 @@ def session_metrics(request):
     labels = [f"{h}:00" for h in range(24)]
 
     # === Métricas adicionales ===
-    inicio_hoy = ahora.replace(hour=0, minute=0, second=0, microsecond=0)
+    inicio_hoy = _inicio_dia_argentina()
     sesiones_hoy_query = RegistroSesion.objects.filter(inicio_sesion__gte=inicio_hoy)
     
     if filtro_usuario:
@@ -357,9 +370,8 @@ def sessions_by_hour(request):
 @permission_classes([IsAdminUser])
 def sessions_today_detail(request):
     """Obtiene el detalle de todas las sesiones iniciadas en una fecha específica."""
-    # Usar la misma lógica que session_metrics para "hoy"
-    ahora = timezone.now()
-    inicio_hoy = ahora.replace(hour=0, minute=0, second=0, microsecond=0)
+    # Misma lógica que session_metrics para "hoy": día de Argentina, no UTC.
+    inicio_hoy = _inicio_dia_argentina()
     
     # Obtener todas las sesiones desde el inicio del día de hoy
     sesiones_qs = RegistroSesion.objects.filter(
@@ -586,6 +598,9 @@ class StaffPedidosView(APIView):
         """Obtener todos los pedidos con filtros opcionales y paginación."""
         pedidos = Pedido.objects.select_related('user__cliente').prefetch_related(
             'items__articulo'
+        ).annotate(
+            # Una sola consulta para la cantidad de notas de cada fila.
+            notas_cantidad=Count('notas_internas')
         ).all().order_by('-fecha_creacion')
 
         try:
@@ -657,6 +672,7 @@ class StaffPedidosView(APIView):
                 datos['cliente_id'] = pedido.user.cliente.id
             except Cliente.DoesNotExist:
                 datos['cliente_id'] = None
+            datos['notas_cantidad'] = getattr(pedido, 'notas_cantidad', 0)
 
         return Response({
             'results': resultados,
@@ -736,6 +752,53 @@ class StaffPedidosView(APIView):
         from .serializers import PedidoSerializer
         serializer = PedidoSerializer(pedido, context={'request': request})
         return Response(serializer.data)
+
+
+def _nota_pedido_datos(nota):
+    return {
+        'id': nota.id,
+        'pedido': nota.pedido_id,
+        'autor': nota.autor_id,
+        'autor_nombre': nota.autor_nombre,
+        'texto': nota.texto,
+        'creada': nota.creada.isoformat(),
+    }
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAdminUser])
+def pedido_notas(request, pedido_id):
+    """Notas internas del pedido: listar (GET) y agregar (POST).
+
+    No se editan ni se borran: PUT, PATCH y DELETE responden 405.
+    El autor sale siempre de la sesión, nunca del cuerpo.
+    """
+    pedido = Pedido.objects.filter(pk=pedido_id).first()
+    if pedido is None:
+        return Response({'error': 'Pedido no encontrado'}, status=404)
+
+    if request.method == 'GET':
+        notas = pedido.notas_internas.select_related('autor').order_by('creada', 'id')
+        return Response({'results': [_nota_pedido_datos(nota) for nota in notas]})
+
+    datos = request.data if isinstance(request.data, dict) else {}
+    texto = datos.get('texto', '')
+    if not isinstance(texto, str):
+        return Response({'error': 'texto debe ser un texto'}, status=400)
+    texto = texto.strip()
+    if not texto:
+        return Response({'error': 'La nota no puede estar vacía'}, status=400)
+    if len(texto) > 1000:
+        return Response({'error': 'La nota no puede superar los 1000 caracteres'}, status=400)
+
+    autor = request.user
+    nota = PedidoNota.objects.create(
+        pedido=pedido,
+        autor=autor,
+        autor_nombre=(autor.get_full_name() or autor.username)[:150],
+        texto=texto,
+    )
+    return Response(_nota_pedido_datos(nota), status=201)
 
 
 @api_view(['POST'])
@@ -1276,6 +1339,99 @@ def actividad_cliente(request, pk):
         'results': list(actividad),
         'siguiente': actividad.siguiente,
     })
+
+
+def _param_cliente(valor):
+    if valor in (None, ''):
+        return None
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        raise ValueError('cliente no es válido')
+
+
+@api_view(['GET'])
+@permission_classes([IsAdminUser])
+def actividad_general(request):
+    """Actividad de todos los clientes, con los mismos filtros que la ficha.
+
+    Por defecto no muestra la actividad de usuarios staff; ``incluir_staff=1``
+    la suma. ``cliente`` filtra por id de cliente.
+    """
+    from .services.actividad_staff import obtener_actividad
+
+    params = request.query_params
+    incluir_staff = (params.get('incluir_staff') or '').strip().lower() in (
+        '1', 'true', 'si', 'sí')
+    try:
+        cliente_id = _param_cliente(params.get('cliente'))
+        actividad = obtener_actividad(
+            cliente_id=cliente_id,
+            tipos=params.get('tipo') or None,
+            desde=params.get('desde') or None,
+            hasta=params.get('hasta') or None,
+            antes_de=params.get('antes_de') or None,
+            limite=params.get('limite') or 30,
+            excluir_staff=not incluir_staff,
+        )
+    except ValueError as error:
+        return Response({'error': str(error)}, status=400)
+
+    return Response({
+        'results': list(actividad),
+        'siguiente': actividad.siguiente,
+    })
+
+
+@api_view(['GET'])
+@permission_classes([IsAdminUser])
+def actividad_resumen(request):
+    """Cantidades del día elegido: clientes distintos, ingresos y descargas.
+
+    Día de Argentina (``dia=AAAA-MM-DD``, hoy por defecto) y sin usuarios staff.
+    """
+    valor = (request.query_params.get('dia') or '').strip()
+    if valor:
+        try:
+            dia = datetime.strptime(valor, '%Y-%m-%d').date()
+        except ValueError:
+            return Response({'error': 'dia debe tener el formato AAAA-MM-DD'}, status=400)
+    else:
+        dia = _hoy_argentina()
+
+    inicio = _inicio_dia_argentina(dia)
+    fin = inicio + timedelta(days=1)
+    sesiones = RegistroSesion.objects.filter(
+        inicio_sesion__gte=inicio, inicio_sesion__lt=fin
+    ).exclude(usuario__is_staff=True)
+    descargas = ExportEvent.objects.filter(
+        fecha_hora__gte=inicio, fecha_hora__lt=fin
+    ).exclude(usuario__is_staff=True).count()
+
+    return Response({
+        'dia': dia.isoformat(),
+        'clientes': sesiones.values('usuario_id').distinct().count(),
+        'ingresos': sesiones.count(),
+        'descargas': descargas,
+    })
+
+
+@api_view(['GET'])
+@permission_classes([IsAdminUser])
+def estadisticas_staff(request):
+    """Estadísticas del período: ventas, clientes, ingresos y rankings."""
+    from .services.estadisticas_staff import calcular_estadisticas
+
+    try:
+        dias = int(request.query_params.get('dias', 30))
+    except (TypeError, ValueError):
+        return Response({'error': 'dias no es válido'}, status=400)
+
+    try:
+        datos = calcular_estadisticas(dias)
+    except ValueError as error:
+        return Response({'error': str(error)}, status=400)
+    return Response(datos)
 
 
 @api_view(['GET'])

@@ -85,8 +85,14 @@ urlpatterns = [
     # Staff Gestión de Pedidos URLs
     path('staff/pedidos/', staff_views.StaffPedidosView.as_view(), name='staff-pedidos'),
     path('staff/pedidos/<int:pk>/', staff_views.StaffPedidosView.as_view(), name='staff-pedido-detail'),
+    path('staff/pedidos/<int:pedido_id>/notas/', staff_views.pedido_notas, name='staff-pedido-notas'),
     path('staff/pedidos/<int:pedido_id>/reenviar-email/', staff_views.reenviar_email_pedido, name='reenviar-email-pedido'),
     path('staff/pedidos/resumen/', staff_views.resumen_pedidos_staff, name='resumen-pedidos-staff'),
+
+    # Staff Actividad y Estadísticas
+    path('staff/actividad/', staff_views.actividad_general, name='staff-actividad'),
+    path('staff/actividad/resumen/', staff_views.actividad_resumen, name='staff-actividad-resumen'),
+    path('staff/estadisticas/', staff_views.estadisticas_staff, name='staff-estadisticas'),
     
     # Staff Gestión de Clientes URLs
     path('staff/clientes/', staff_views.StaffClientesView.as_view(), name='staff-clientes'),

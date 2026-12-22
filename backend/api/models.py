@@ -376,6 +376,27 @@ class PedidoItem(models.Model):
     def __str__(self):
         return f"{self.cantidad} x {self.articulo.nombre} en Pedido #{self.pedido.id}"        
 
+
+class PedidoNota(models.Model):
+    """Nota interna del staff sobre un pedido. No se edita ni se borra."""
+    pedido = models.ForeignKey(Pedido, on_delete=models.CASCADE, related_name='notas_internas')
+    autor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True)
+    autor_nombre = models.CharField(max_length=150, blank=True, default='')
+    texto = models.TextField(max_length=1000)
+    creada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Nota interna de pedido'
+        verbose_name_plural = 'Notas internas de pedidos'
+        ordering = ['creada', 'id']
+        indexes = [
+            models.Index(fields=['pedido', 'creada'], name='idx_nota_pedido_creada'),
+        ]
+
+    def __str__(self):
+        return f"Nota de {self.autor_nombre or 'staff'} en Pedido #{self.pedido_id}"
+
+
 class RegistroSesion(models.Model):
     usuario = models.ForeignKey(User, on_delete=models.CASCADE)
     cliente = models.ForeignKey(Cliente, on_delete=models.SET_NULL, null=True, blank=True)
