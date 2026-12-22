@@ -25,10 +25,12 @@ test('el menú principal tiene las tres opciones del cliente con sus rutas', () 
   )
 })
 
-test('el menú de administración reúne los ocho enlaces de staff con sus textos', () => {
-  assert.equal(menuAdministracion.length, 8)
+test('el menú de administración reúne los diez enlaces de staff con sus textos', () => {
+  assert.equal(menuAdministracion.length, 10)
 
   const porRuta = new Map(menuAdministracion.map((item) => [item.to, item.label]))
+  assert.equal(porRuta.get('/staff/pedidos'), 'Pedidos')
+  assert.equal(porRuta.get('/staff/clientes'), 'Clientes')
   assert.equal(porRuta.get('/dashboard'), 'Resumen de cuenta')
   assert.equal(porRuta.get('/staff-dashboard'), 'Panel de Staff')
   assert.equal(porRuta.get('/staff/destacados'), 'Destacados Avenida')

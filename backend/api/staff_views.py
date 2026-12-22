@@ -12,7 +12,7 @@ from .serializers import ArticuloStaffSerializer, BusquedaCountSerializer
 from django.contrib.auth.models import User
 from .serializers import ExportEventSerializer
 from .models import ExportEvent
-from django.db.models import Q, Max
+from django.db.models import Q, Max, OuterRef, Subquery
 from django.db.models.functions import TruncDate
 import logging
 
@@ -555,46 +555,111 @@ def tracking_opens(request):
 
 # === GESTIÓN DE PEDIDOS PARA STAFF ===
 
+def _entero_param(valor, nombre, defecto, maximo=None):
+    """Entero positivo de query string; ValueError con mensaje si no sirve."""
+    if valor is None or valor == '':
+        numero = defecto
+    else:
+        try:
+            numero = int(valor)
+        except (TypeError, ValueError):
+            raise ValueError(f'{nombre} no es válido')
+    if numero < 1:
+        raise ValueError(f'{nombre} no es válido')
+    if maximo is not None:
+        numero = min(numero, maximo)
+    return numero
+
+
+def _fecha_param(valor, nombre):
+    try:
+        return datetime.strptime(valor, '%Y-%m-%d').date()
+    except (TypeError, ValueError):
+        raise ValueError(f'{nombre} debe tener el formato AAAA-MM-DD')
+
+
 class StaffPedidosView(APIView):
     """Vista para que el staff gestione todos los pedidos."""
     permission_classes = [IsAdminUser]
 
     def get(self, request, format=None):
         """Obtener todos los pedidos con filtros opcionales y paginación."""
-        pedidos = Pedido.objects.all().order_by('-fecha_creacion')
-        
-        # Aplicar filtros si se proporcionan
-        estado = request.query_params.get('estado', None)
-        if estado:
-            pedidos = pedidos.filter(estado=estado)
-            
-        usuario = request.query_params.get('usuario', None)
-        if usuario:
-            pedidos = pedidos.filter(user__username__icontains=usuario)
-            
-        fecha_desde = request.query_params.get('fecha_desde', None)
-        if fecha_desde:
-            try:
-                from datetime import datetime
-                fecha = datetime.strptime(fecha_desde, '%Y-%m-%d').date()
-                pedidos = pedidos.filter(fecha_creacion__date__gte=fecha)
-            except ValueError:
-                pass  # Ignorar fecha mal formateada
-        
-        # Paginación
-        from django.core.paginator import Paginator
-        page = int(request.query_params.get('page', 1))
-        page_size = int(request.query_params.get('page_size', 10))
-        
+        pedidos = Pedido.objects.select_related('user__cliente').prefetch_related(
+            'items__articulo'
+        ).all().order_by('-fecha_creacion')
+
+        try:
+            # Aplicar filtros si se proporcionan
+            estado = request.query_params.get('estado', None)
+            if estado:
+                estados = [valor.strip().upper() for valor in estado.split(',') if valor.strip()]
+                if estados:
+                    pedidos = pedidos.filter(estado__in=estados)
+
+            usuario = request.query_params.get('usuario', None)
+            if usuario:
+                pedidos = pedidos.filter(user__username__icontains=usuario)
+
+            buscar = (request.query_params.get('buscar') or '').strip()
+            if buscar:
+                if buscar.isdigit():
+                    # Número de pedido exacto o número de cliente (con ceros).
+                    numero_cliente = buscar.zfill(5) if len(buscar) <= 5 else buscar
+                    pedidos = pedidos.filter(
+                        models.Q(id=int(buscar))
+                        | models.Q(user__cliente__numero_cliente=numero_cliente)
+                        | models.Q(user__cliente__numero_cliente=buscar)
+                    )
+                else:
+                    pedidos = pedidos.filter(
+                        models.Q(user__username__icontains=buscar)
+                        | models.Q(user__first_name__icontains=buscar)
+                        | models.Q(user__last_name__icontains=buscar)
+                        | models.Q(user__cliente__nombre__icontains=buscar)
+                    )
+
+            cliente = request.query_params.get('cliente', None)
+            if cliente:
+                try:
+                    cliente_id = int(cliente)
+                except (TypeError, ValueError):
+                    raise ValueError('cliente no es válido')
+                pedidos = pedidos.filter(user__cliente__id=cliente_id)
+
+            fecha_desde = request.query_params.get('fecha_desde', None)
+            if fecha_desde:
+                pedidos = pedidos.filter(
+                    fecha_creacion__date__gte=_fecha_param(fecha_desde, 'fecha_desde'))
+
+            fecha_hasta = request.query_params.get('fecha_hasta', None)
+            if fecha_hasta:
+                pedidos = pedidos.filter(
+                    fecha_creacion__date__lte=_fecha_param(fecha_hasta, 'fecha_hasta'))
+
+            # Paginación
+            from django.core.paginator import Paginator
+            page = _entero_param(request.query_params.get('page'), 'page', 1)
+            page_size = _entero_param(
+                request.query_params.get('page_size'), 'page_size', 10, maximo=100)
+        except ValueError as error:
+            return Response({'error': str(error)}, status=400)
+
         paginator = Paginator(pedidos, page_size)
         page_obj = paginator.get_page(page)
-        
+
         # Serializar con el contexto de la request para URLs absolutas
         from .serializers import PedidoSerializer
         serializer = PedidoSerializer(page_obj.object_list, many=True, context={'request': request})
-        
+        resultados = serializer.data
+        # Id del cliente para enlazar cada pedido con su ficha.
+        for pedido, datos in zip(page_obj.object_list, resultados):
+            try:
+                datos['cliente_id'] = pedido.user.cliente.id
+            except Cliente.DoesNotExist:
+                datos['cliente_id'] = None
+
         return Response({
-            'results': serializer.data,
+            'results': resultados,
             'pagination': {
                 'current_page': page_obj.number,
                 'total_pages': paginator.num_pages,
@@ -605,41 +670,69 @@ class StaffPedidosView(APIView):
             }
         })
 
-    def patch(self, request, pk, format=None):
-        """Actualizar un pedido específico (cambiar estado, email, teléfono, etc.)."""
+    def _valor_ignorable(self, pedido, campo, valor):
+        """Campos que el panel actual manda pero el modelo no guarda.
+
+        Se ignoran si vienen vacíos o iguales al dato del cliente del pedido.
+        """
+        if valor in (None, '', [], {}):
+            return True
         try:
-            pedido = Pedido.objects.get(pk=pk)
+            cliente = pedido.user.cliente
+        except Cliente.DoesNotExist:
+            cliente = None
+        snapshot = pedido.cliente_snapshot or {}
+        actuales = {
+            'email': cliente.user.email if cliente else snapshot.get('email'),
+            'telefono': cliente.whatsapp if cliente else '',
+            'direccion': cliente.direccion if cliente else snapshot.get('direccion'),
+            'notas': snapshot.get('observaciones'),
+        }
+        if campo not in actuales:
+            return False
+        actual = str(actuales[campo] or '').strip()
+        nuevo = str(valor or '').strip()
+        if campo == 'email':
+            return actual.lower() == nuevo.lower()
+        return actual == nuevo
+
+    def patch(self, request, pk, format=None):
+        """Actualizar el estado de un pedido.
+
+        Solo se acepta ``estado``. Los campos de cliente que el panel actual
+        envía (email, teléfono, dirección, notas) se ignoran si no cambian
+        nada; si traen datos que se perderían, se responde 400.
+        """
+        try:
+            pedido = Pedido.objects.select_related('user__cliente').prefetch_related(
+                'items__articulo').get(pk=pk)
         except Pedido.DoesNotExist:
             return Response({'error': 'Pedido no encontrado'}, status=404)
-        
-        # Campos que se pueden actualizar
-        campos_actualizables = ['estado', 'email', 'telefono', 'direccion', 'notas']
-        cambios_realizados = []
-        
-        for campo in campos_actualizables:
-            if campo in request.data:
-                valor_anterior = getattr(pedido, campo, None)
-                nuevo_valor = request.data[campo]
-                
-                # Validación específica para estado
-                if campo == 'estado':
-                    estados_validos = [choice[0] for choice in Pedido.ESTADO_PEDIDO]
-                    if nuevo_valor not in estados_validos:
-                        return Response({'error': 'Estado no válido'}, status=400)
-                
-                # Aplicar el cambio
-                setattr(pedido, campo, nuevo_valor)
-                cambios_realizados.append(f"{campo}: {valor_anterior} → {nuevo_valor}")
-        
-        # Guardar los cambios
-        if cambios_realizados:
-            pedido.save()
-            
-            # Log de los cambios para auditoría
-            cambios_str = ', '.join(cambios_realizados)
-            print(f"🔄 Staff {request.user.username} actualizó pedido {pk}: {cambios_str}")
-        
-        # Serializar y devolver el pedido actualizado
+
+        datos = request.data
+        if not isinstance(datos, dict):
+            return Response({'error': 'Los datos enviados no son válidos'}, status=400)
+
+        campos_modelo = {
+            campo.name for campo in Pedido._meta.get_fields()
+            if getattr(campo, 'concrete', False)
+        }
+        for campo, valor in datos.items():
+            if campo == 'estado':
+                continue
+            if campo in campos_modelo or not self._valor_ignorable(pedido, campo, valor):
+                return Response({'error': f'No se puede modificar: {campo}'}, status=400)
+
+        if 'estado' in datos:
+            nuevo_estado = datos['estado']
+            estados_validos = [choice[0] for choice in Pedido.ESTADO_PEDIDO]
+            if nuevo_estado not in estados_validos:
+                return Response({'error': 'Estado no válido'}, status=400)
+            anterior = pedido.estado
+            pedido.estado = nuevo_estado
+            pedido.save(update_fields=['estado'])
+            print(f"🔄 Staff {request.user.username} cambió el pedido {pk}: {anterior} → {nuevo_estado}")
+
         from .serializers import PedidoSerializer
         serializer = PedidoSerializer(pedido, context={'request': request})
         return Response(serializer.data)
@@ -715,7 +808,14 @@ class StaffClientesView(APIView):
     def get_list(self, request, format=None):
         """Obtener todos los clientes con paginación y filtros."""
         
-        clientes = Cliente.objects.all().select_related('user', 'codigo_localidad', 'condicion_pago').order_by('-id')
+        # Último ingreso real: el JWT no actualiza last_login, así que se toma
+        # también la última sesión registrada. Subquery: una sola consulta.
+        ultima_sesion = RegistroSesion.objects.filter(
+            usuario=OuterRef('user_id')
+        ).order_by('-inicio_sesion').values('inicio_sesion')[:1]
+        clientes = Cliente.objects.all().select_related(
+            'user', 'codigo_localidad', 'condicion_pago'
+        ).annotate(ultima_sesion=Subquery(ultima_sesion)).order_by('-id')
         
         # Aplicar filtros si se proporcionan
         nombre = request.query_params.get('nombre', None)
@@ -739,18 +839,53 @@ class StaffClientesView(APIView):
         usuario = request.query_params.get('usuario', None)
         if usuario:
             clientes = clientes.filter(user__username=usuario)
-        
+
+        buscar = (request.query_params.get('buscar') or '').strip()
+        if buscar:
+            filtro = (
+                models.Q(nombre__icontains=buscar)
+                | models.Q(numero_cliente__icontains=buscar)
+                | models.Q(user__username__icontains=buscar)
+                | models.Q(user__first_name__icontains=buscar)
+                | models.Q(user__last_name__icontains=buscar)
+                | models.Q(user__email__icontains=buscar)
+            )
+            partes = buscar.split()
+            if len(partes) > 1:
+                primero, resto = partes[0], ' '.join(partes[1:])
+                filtro |= (
+                    models.Q(user__first_name__icontains=primero)
+                    & models.Q(user__last_name__icontains=resto)
+                )
+                filtro |= (
+                    models.Q(user__last_name__icontains=primero)
+                    & models.Q(user__first_name__icontains=resto)
+                )
+            clientes = clientes.filter(filtro)
+
+        activos = request.query_params.get('activos')
+        if activos in ('1', '0'):
+            clientes = clientes.filter(user__is_active=(activos == '1'))
+
         # Paginación
         from django.core.paginator import Paginator
-        page = int(request.query_params.get('page', 1))
-        page_size = int(request.query_params.get('page_size', 20))
-        
+        try:
+            page = _entero_param(request.query_params.get('page'), 'page', 1)
+            page_size = _entero_param(
+                request.query_params.get('page_size'), 'page_size', 20, maximo=100)
+        except ValueError as error:
+            return Response({'error': str(error)}, status=400)
+
         paginator = Paginator(clientes, page_size)
         page_obj = paginator.get_page(page)
         
         # Serializar datos
         clientes_data = []
         for cliente in page_obj.object_list:
+            ultimo_ingreso = max(
+                (fecha for fecha in (cliente.user.last_login, cliente.ultima_sesion) if fecha),
+                default=None,
+            )
             clientes_data.append({
                 'id': cliente.id,
                 'numero_cliente': cliente.numero_cliente,
@@ -768,6 +903,7 @@ class StaffClientesView(APIView):
                 'is_active': cliente.user.is_active,
                 'date_joined': cliente.user.date_joined.isoformat(),
                 'last_login': cliente.user.last_login.isoformat() if cliente.user.last_login else None,
+                'ultimo_ingreso': ultimo_ingreso.isoformat() if ultimo_ingreso else None,
             })
         
         return Response({
@@ -785,29 +921,39 @@ class StaffClientesView(APIView):
     def post(self, request, format=None):
         """Crear un nuevo cliente con su usuario."""
         
+        # Validar todo ANTES de crear el usuario: un return dentro del atomic
+        # confirmaba el usuario a medias cuando la localidad o el pago faltaban.
+        required_fields = ['username', 'email', 'password', 'first_name', 'last_name', 
+                         'numero_cliente', 'nombre', 'lista_precio', 'codigo_localidad', 
+                         'condicion_pago', 'tipo_responsable_iva']
+        
+        for field in required_fields:
+            if not request.data.get(field):
+                return Response({'error': f'El campo {field} es requerido'}, status=400)
+        
+        # Verificar que el username no exista
+        if User.objects.filter(username=request.data['username']).exists():
+            return Response({'error': 'El nombre de usuario ya existe'}, status=400)
+        
+        # Verificar que el email no exista
+        if User.objects.filter(email=request.data['email']).exists():
+            return Response({'error': 'El email ya está registrado'}, status=400)
+        
+        # Verificar que el número de cliente no exista
+        if Cliente.objects.filter(numero_cliente=request.data['numero_cliente']).exists():
+            return Response({'error': 'El número de cliente ya existe'}, status=400)
+        
+        # Obtener referencias a localidad y forma de pago
+        localidad = Localidades.objects.filter(codigo=request.data['codigo_localidad']).first()
+        if localidad is None:
+            return Response({'error': 'Localidad no encontrada'}, status=400)
+        
+        forma_pago = FormaPago.objects.filter(id=request.data['condicion_pago']).first()
+        if forma_pago is None:
+            return Response({'error': 'Forma de pago no encontrada'}, status=400)
+        
         try:
             with transaction.atomic():
-                # Validar datos requeridos
-                required_fields = ['username', 'email', 'password', 'first_name', 'last_name', 
-                                 'numero_cliente', 'nombre', 'lista_precio', 'codigo_localidad', 
-                                 'condicion_pago', 'tipo_responsable_iva']
-                
-                for field in required_fields:
-                    if not request.data.get(field):
-                        return Response({'error': f'El campo {field} es requerido'}, status=400)
-                
-                # Verificar que el username no exista
-                if User.objects.filter(username=request.data['username']).exists():
-                    return Response({'error': 'El nombre de usuario ya existe'}, status=400)
-                
-                # Verificar que el email no exista
-                if User.objects.filter(email=request.data['email']).exists():
-                    return Response({'error': 'El email ya está registrado'}, status=400)
-                
-                # Verificar que el número de cliente no exista
-                if Cliente.objects.filter(numero_cliente=request.data['numero_cliente']).exists():
-                    return Response({'error': 'El número de cliente ya existe'}, status=400)
-                
                 # Crear el usuario
                 user = User.objects.create_user(
                     username=request.data['username'],
@@ -817,17 +963,6 @@ class StaffClientesView(APIView):
                     last_name=request.data['last_name'],
                     is_active=request.data.get('is_active', True)
                 )
-                
-                # Obtener referencias a localidad y forma de pago
-                try:
-                    localidad = Localidades.objects.get(codigo=request.data['codigo_localidad'])
-                except Localidades.DoesNotExist:
-                    return Response({'error': 'Localidad no encontrada'}, status=400)
-                
-                try:
-                    forma_pago = FormaPago.objects.get(id=request.data['condicion_pago'])
-                except FormaPago.DoesNotExist:
-                    return Response({'error': 'Forma de pago no encontrada'}, status=400)
                 
                 # Crear el cliente
                 cliente = Cliente.objects.create(
@@ -875,6 +1010,15 @@ class StaffClientesView(APIView):
             'id', 'desde_articulo', 'hasta_articulo', 'bonificacion'
         )
         
+        # Último ingreso real: mayor entre last_login y la última sesión.
+        ultima_sesion = RegistroSesion.objects.filter(
+            usuario=cliente.user
+        ).order_by('-inicio_sesion').values_list('inicio_sesion', flat=True).first()
+        ultimo_ingreso = max(
+            (fecha for fecha in (cliente.user.last_login, ultima_sesion) if fecha),
+            default=None,
+        )
+
         # Serializar datos del cliente individual
         cliente_data = {
             'id': cliente.id,
@@ -906,6 +1050,7 @@ class StaffClientesView(APIView):
             'puede_descargar_lista': cliente.puede_descargar_lista,
             'date_joined': cliente.user.date_joined.isoformat(),
             'last_login': cliente.user.last_login.isoformat() if cliente.user.last_login else None,
+            'ultimo_ingreso': ultimo_ingreso.isoformat() if ultimo_ingreso else None,
             'bonificaciones': list(bonificaciones)  # Agregar bonificaciones
         }
         
@@ -1102,6 +1247,35 @@ class StaffClientesView(APIView):
         except Exception as e:
             print(f"❌ Error al desactivar cliente: {e}")
             return Response({'error': f'Error al desactivar cliente: {str(e)}'}, status=500)
+
+
+@api_view(['GET'])
+@permission_classes([IsAdminUser])
+def actividad_cliente(request, pk):
+    """Actividad del cliente (ingresos, búsquedas, productos, listas, consultas, descargas)."""
+    cliente = Cliente.objects.select_related('user').filter(pk=pk).first()
+    if cliente is None:
+        return Response({'error': 'Cliente no encontrado'}, status=404)
+
+    from .services.actividad_staff import obtener_actividad
+
+    params = request.query_params
+    try:
+        actividad = obtener_actividad(
+            usuario_id=cliente.user_id,
+            tipos=params.get('tipo') or None,
+            desde=params.get('desde') or None,
+            hasta=params.get('hasta') or None,
+            antes_de=params.get('antes_de') or None,
+            limite=params.get('limite') or 30,
+        )
+    except ValueError as error:
+        return Response({'error': str(error)}, status=400)
+
+    return Response({
+        'results': list(actividad),
+        'siguiente': actividad.siguiente,
+    })
 
 
 @api_view(['GET'])
