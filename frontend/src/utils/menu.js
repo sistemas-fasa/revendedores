@@ -7,19 +7,22 @@ export const menuPrincipal = [
   { label: 'Mi cuenta', to: '/comprobantes', seccion: 'cuenta' },
 ]
 
-// Enlaces de administración (solo staff): los mismos del menú lateral
-// anterior más el resumen de cuenta.
+// Enlaces de administración (solo staff): primero lo del día a día
+// (Pedidos, Clientes, Actividad, Estadísticas), después el resto y al final
+// el panel anterior completo.
 export const menuAdministracion = [
   { to: '/staff/pedidos', icon: 'fa-receipt', label: 'Pedidos' },
   { to: '/staff/clientes', icon: 'fa-users', label: 'Clientes' },
+  { to: '/staff/actividad', icon: 'fa-clock', label: 'Actividad' },
+  { to: '/staff/estadisticas', icon: 'fa-chart-bar', label: 'Estadísticas' },
   { to: '/dashboard', icon: 'fa-chart-pie', label: 'Resumen de cuenta' },
-  { to: '/staff-dashboard', icon: 'fa-chart-line', label: 'Panel de Staff' },
   { to: '/staff/destacados', icon: 'fa-star', label: 'Destacados Avenida' },
   { to: '/staff/ocultos', icon: 'fa-eye-slash', label: 'Ocultos en Web' },
   { to: '/staff-carritos', icon: 'fa-shopping-cart', label: 'Carritos de Clientes' },
   { to: '/staff/tracking', icon: 'fa-bullseye', label: 'Tracking' },
   { to: '/bot-test', icon: 'fa-comments', label: 'Bot de Prueba' },
   { to: '/staff/bot-report', icon: 'fa-clipboard-check', label: 'Reporte Bot' },
+  { to: '/staff-dashboard', icon: 'fa-chart-line', label: 'Panel anterior' },
 ]
 
 // '/productos/?oferta=1#lista' → '/productos'. La raíz queda como '/'.

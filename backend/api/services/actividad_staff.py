@@ -275,15 +275,18 @@ def _evento_descarga(fila):
     )
 
 
-def obtener_actividad(*, usuario_id=None, tipos=None, desde=None, hasta=None,
-                      antes_de=None, limite=LIMITE_POR_DEFECTO):
+def obtener_actividad(*, usuario_id=None, cliente_id=None, tipos=None, desde=None,
+                      hasta=None, antes_de=None, limite=LIMITE_POR_DEFECTO,
+                      excluir_staff=False):
     """Página de actividad unificada, por fecha descendente.
 
     ``tipos`` acepta los tipos generales (ingreso, visto, descarga), los
     subtipos (busqueda, producto, ofertas, discontinuados, consulta_precio,
     descarga) o una mezcla. ``desde``/``hasta`` son fechas (o fechas y horas)
     y se interpretan en hora de Argentina. ``antes_de`` es el cursor devuelto
-    en ``siguiente`` (o una fecha y hora ISO).
+    en ``siguiente`` (o una fecha y hora ISO). Con ``usuario_id`` se limita a un
+    usuario; con ``cliente_id``, a los usuarios de ese cliente.
+    ``excluir_staff=True`` deja afuera a los usuarios staff.
     """
     try:
         limite = int(limite)
@@ -309,6 +312,10 @@ def obtener_actividad(*, usuario_id=None, tipos=None, desde=None, hasta=None,
         fecha_sel = fecha_campo
         if usuario_id is not None:
             qs = qs.filter(**{f'{usuario_campo}_id': usuario_id})
+        if cliente_id is not None:
+            qs = qs.filter(**{f'{usuario_campo}__cliente__id': cliente_id})
+        if excluir_staff:
+            qs = qs.filter(**{f'{usuario_campo}__is_staff': False})
         if desde_dt is not None:
             qs = qs.filter(**{f'{fecha_sel}__gte': desde_dt})
         if hasta_dt is not None:

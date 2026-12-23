@@ -69,6 +69,21 @@ export function armarParametrosActividad(filtros = {}) {
   return params
 }
 
+// Parámetros de GET /api/staff/actividad/: lo mismo más cliente e incluir_staff.
+export function armarParametrosActividadGeneral(filtros = {}) {
+  const params = armarParametrosActividad(filtros)
+  if (conValor(filtros.cliente)) params.cliente = filtros.cliente
+  if (filtros.incluirStaff === true) params.incluir_staff = '1'
+  return params
+}
+
+// Parámetros de GET /api/staff/actividad/resumen/.
+export function armarParametrosResumenActividad(filtros = {}) {
+  const params = {}
+  if (conValor(filtros.dia)) params.dia = filtros.dia
+  return params
+}
+
 // Parámetros de GET /api/staff/clientes/.
 export function armarParametrosClientes(filtros = {}) {
   const params = {}
@@ -106,6 +121,14 @@ const diaAnterior = (dia) => {
   return fecha.toISOString().slice(0, 10)
 }
 
+// Suma (o resta) días a un día AAAA-MM-DD sin depender de la zona horaria.
+export function sumarDias(dia, cantidad = 0) {
+  const [anio, mes, numero] = String(dia || '').split('-').map(Number)
+  if (!anio || !mes || !numero) return ''
+  const fecha = new Date(Date.UTC(anio, mes - 1, numero + Number(cantidad || 0)))
+  return fecha.toISOString().slice(0, 10)
+}
+
 export function etiquetaDia(dia, hoy = diaEnArgentina(new Date())) {
   if (!dia) return ''
   if (dia === hoy) return 'Hoy'
@@ -113,6 +136,9 @@ export function etiquetaDia(dia, hoy = diaEnArgentina(new Date())) {
   const [anio, mes, numero] = dia.split('-')
   return `${numero}-${mes}-${anio}`
 }
+
+// Cantidad del resumen de actividad: "—" mientras carga o si falló.
+export const textoResumen = (valor) => (valor === null || valor === undefined ? '—' : String(valor))
 
 // Agrupa la actividad (ya ordenada) por día de Argentina, sin reordenar.
 export function agruparActividadPorDia(eventos = [], { hoy } = {}) {
@@ -163,6 +189,113 @@ export function formatDateTime(fecha) {
   const partes = formateadorFechaHora.formatToParts(momento)
   const valor = (tipo) => partes.find((parte) => parte.type === tipo)?.value || ''
   return `${valor('day')}-${valor('month')}-${valor('year')} ${valor('hour')}:${valor('minute')}`
+}
+
+const formateadorHora = new Intl.DateTimeFormat('es-AR', {
+  timeZone: ZONA_AR,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+// Hora de Argentina en 24 horas: "17:06".
+export function formatHora(fecha) {
+  if (!fecha) return ''
+  const momento = new Date(fecha)
+  if (Number.isNaN(momento.getTime())) return ''
+  const partes = formateadorHora.formatToParts(momento)
+  const valor = (tipo) => partes.find((parte) => parte.type === tipo)?.value || ''
+  return `${valor('hour')}:${valor('minute')}`
+}
+
+// --- Notas internas de pedidos ---
+
+export const LARGO_MAXIMO_NOTA = 1000
+
+// Valida una nota: recorta y exige entre 1 y 1000 caracteres.
+export function validarNota(texto) {
+  const limpio = typeof texto === 'string' ? texto.trim() : ''
+  if (!limpio) {
+    return { valida: false, texto: '', error: 'Escribí la nota antes de agregarla.' }
+  }
+  if (limpio.length > LARGO_MAXIMO_NOTA) {
+    return {
+      valida: false,
+      texto: limpio,
+      error: `La nota no puede superar los ${LARGO_MAXIMO_NOTA} caracteres.`,
+    }
+  }
+  return { valida: true, texto: limpio, error: '' }
+}
+
+// "1 nota", "2 notas" o '' si no hay.
+export function textoCantidadNotas(cantidad) {
+  const total = Number(cantidad) || 0
+  if (total <= 0) return ''
+  return total === 1 ? '1 nota' : `${total} notas`
+}
+
+// --- Inactivos / reactivación ---
+
+export const DIAS_INACTIVOS = [30, 60, 90, 120]
+export const MAXIMO_REACTIVACION = 200
+export const MAXIMO_GUIA = 100
+
+// Agrega ids a una selección sin pasar el máximo. Informa cuántos no entraron.
+export function agregarASeleccion(seleccion, ids = [], maximo = MAXIMO_REACTIVACION) {
+  const nueva = new Set(seleccion)
+  let agregados = 0
+  let bloqueados = 0
+  for (const id of ids) {
+    if (id === null || id === undefined) continue
+    if (nueva.has(id)) continue
+    if (nueva.size >= maximo) {
+      bloqueados += 1
+      continue
+    }
+    nueva.add(id)
+    agregados += 1
+  }
+  return { seleccion: nueva, agregados, bloqueados }
+}
+
+// Parámetros de GET /api/staff/clientes/inactivos/.
+export function armarParametrosInactivos(filtros = {}) {
+  const params = { solo_con_email: filtros.soloConEmail === false ? '0' : '1' }
+  if (conValor(filtros.dias)) params.dias = filtros.dias
+  if (conValor(filtros.search)) params.search = String(filtros.search).trim()
+  if (conValor(filtros.page)) params.page = filtros.page
+  if (conValor(filtros.pageSize)) params.page_size = filtros.pageSize
+  return params
+}
+
+// Un cliente se puede elegir solo si tiene email y no pidió la baja.
+export function puedeRecibirCorreo(cliente = {}) {
+  if (!String(cliente.email || '').trim()) return false
+  return cliente.recibe_ofertas_email !== false
+}
+
+// Motivo por el que no se puede elegir, o '' si se puede.
+export function motivoNoElegible(cliente = {}) {
+  if (!String(cliente.email || '').trim()) return 'Sin email'
+  if (cliente.recibe_ofertas_email === false) return 'Pidió la baja'
+  return ''
+}
+
+// En "Quién volvió" solo se elige a quien volvió, tiene email y no pidió la baja.
+export function motivoNoElegibleGuia(fila = {}) {
+  if (!fila.cliente_id) return 'Sin cliente'
+  if (fila.volvio !== true) return 'Todavía no volvió'
+  return motivoNoElegible(fila)
+}
+
+export const puedeRecibirGuia = (fila = {}) => motivoNoElegibleGuia(fila) === ''
+
+// Cuerpo de los POST de reactivación y guía de vuelta.
+export function armarCuerpoEnvio(clienteIds = [], dias) {
+  const body = { cliente_ids: [...clienteIds] }
+  if (conValor(dias)) body.dias = dias
+  return body
 }
 
 // Correos del pedido con su estado persistido, error y fecha de envío.

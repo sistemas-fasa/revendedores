@@ -62,6 +62,7 @@
             :pedido="pedido"
             :enviando="enviando"
             @reenviar="reenviar"
+            @nota-agregada="alAgregarNota"
           />
         </li>
       </ul>
@@ -124,6 +125,7 @@
             :pedido="pedido"
             :enviando="enviando"
             @reenviar="reenviar"
+            @nota-agregada="alAgregarNota"
           />
         </li>
       </ul>
@@ -159,7 +161,7 @@ import { useRoute } from 'vue-router'
 import Swal from 'sweetalert2'
 import api from '@/services/api'
 import Toast from '@/utils/toast'
-import { ESTADOS_PEDIDO, ESTADOS_POR_ATENDER, armarParametrosPedidos, esPorAtender, estadosEnCurso, textoEstado } from '@/utils/staff'
+import { ESTADOS_PEDIDO, ESTADOS_POR_ATENDER, armarParametrosPedidos, esPorAtender, estadosEnCurso, formatHora, textoEstado } from '@/utils/staff'
 import PaginacionSimple from '@/components/staff/PaginacionSimple.vue'
 import PedidoFila from '@/components/staff/PedidoFila.vue'
 import PedidoDetalle from '@/components/staff/PedidoDetalle.vue'
@@ -244,7 +246,11 @@ const cargarEnCurso = async (page = 1) => {
 
 const actualizarTodo = async () => {
   await Promise.all([cargarPorAtender(1), cargarEnCurso(1)])
-  horaActualizado.value = new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
+  horaActualizado.value = formatHora(new Date().toISOString())
+}
+
+const alAgregarNota = (pedido) => {
+  pedido.notas_cantidad = (Number(pedido.notas_cantidad) || 0) + 1
 }
 
 const aplicarFiltros = () => cargarEnCurso(1)

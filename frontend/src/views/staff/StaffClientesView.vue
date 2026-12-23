@@ -5,11 +5,17 @@
         <h1 class="text-2xl font-bold text-gray-900 sm:text-3xl">Clientes</h1>
         <p class="mt-1 text-sm text-gray-600">Buscá, revisá la ficha o dá de alta un cliente.</p>
       </div>
-      <button
-        type="button"
-        class="min-h-11 rounded-lg bg-red-700 px-4 text-sm font-bold text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2"
-        @click="abrirNuevo"
-      >Nuevo cliente</button>
+      <div class="flex flex-wrap items-center gap-2">
+        <RouterLink
+          to="/staff/clientes/inactivos"
+          class="min-h-11 inline-flex items-center rounded-lg border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-800 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+        >Sin ingresar hace tiempo</RouterLink>
+        <button
+          type="button"
+          class="min-h-11 rounded-lg bg-red-700 px-4 text-sm font-bold text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2"
+          @click="abrirNuevo"
+        >Nuevo cliente</button>
+      </div>
     </header>
 
     <div class="rounded-lg border border-gray-200 bg-white p-3">

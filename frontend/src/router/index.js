@@ -122,9 +122,28 @@ const routes = [
     meta: { requiresAuth: true, requiresStaff: true }
   },
   {
+    // Antes que /staff/clientes/:id para que "inactivos" no se lea como id.
+    path: '/staff/clientes/inactivos',
+    name: 'staff-clientes-inactivos',
+    component: () => import('@/views/staff/StaffInactivosView.vue'),
+    meta: { requiresAuth: true, requiresStaff: true }
+  },
+  {
     path: '/staff/clientes/:id',
     name: 'staff-cliente',
     component: () => import('@/views/staff/StaffClienteView.vue'),
+    meta: { requiresAuth: true, requiresStaff: true }
+  },
+  {
+    path: '/staff/actividad',
+    name: 'staff-actividad',
+    component: () => import('@/views/staff/StaffActividadView.vue'),
+    meta: { requiresAuth: true, requiresStaff: true }
+  },
+  {
+    path: '/staff/estadisticas',
+    name: 'staff-estadisticas',
+    component: () => import('@/views/staff/StaffEstadisticasView.vue'),
     meta: { requiresAuth: true, requiresStaff: true }
   },
   {

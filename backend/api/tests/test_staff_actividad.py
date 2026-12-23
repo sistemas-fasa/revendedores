@@ -267,3 +267,74 @@ class ActividadStaffTests(TestCase):
         data = self.api.get(self.url, {'limite': 500}).data
         self.assertEqual(len(data['results']), 100)
         self.assertIsNotNone(data['siguiente'])
+
+    # --- Actividad general (/api/staff/actividad/) ---
+
+    def test_general_permisos_401_y_403(self):
+        url = '/api/staff/actividad/'
+        self.assertEqual(APIClient().get(url).status_code, 401)
+        cliente_api = APIClient()
+        cliente_api.force_authenticate(self.user)
+        self.assertEqual(cliente_api.get(url).status_code, 403)
+        self.assertEqual(APIClient().get('/api/staff/actividad/resumen/').status_code, 401)
+        self.assertEqual(cliente_api.get('/api/staff/actividad/resumen/').status_code, 403)
+
+    def test_general_excluye_staff_por_defecto_y_lo_suma_con_incluir_staff(self):
+        base = _momento(2026, 3, 10, 12, 0)
+        self._busqueda(self.user, 'del cliente', base)
+        self._busqueda(self.staff, 'del staff', base)
+        url = '/api/staff/actividad/'
+
+        titulos = [e['titulo'] for e in self.api.get(url).data['results']]
+        self.assertIn('Buscó «del cliente»', titulos)
+        self.assertNotIn('Buscó «del staff»', titulos)
+
+        titulos = [e['titulo'] for e in self.api.get(url, {'incluir_staff': 1}).data['results']]
+        self.assertIn('Buscó «del cliente»', titulos)
+        self.assertIn('Buscó «del staff»', titulos)
+
+    def test_general_filtra_por_cliente_y_tipo(self):
+        base = _momento(2026, 3, 10, 12, 0)
+        self._todo(self.user, self.cliente, base)
+        self._busqueda(self.otro, 'de otro', base)
+        url = '/api/staff/actividad/'
+
+        eventos = self.api.get(url, {'cliente': self.cliente.id}).data['results']
+        self.assertEqual(len(eventos), 6)
+        self.assertEqual({e['cliente']['id'] for e in eventos}, {self.cliente.id})
+
+        ingresos = self.api.get(
+            url, {'cliente': self.cliente.id, 'tipo': 'ingreso'}).data['results']
+        self.assertEqual([e['subtipo'] for e in ingresos], ['ingreso'])
+
+        self.assertEqual(self.api.get(url, {'cliente': 'abc'}).status_code, 400)
+
+    def test_general_cada_evento_trae_el_cliente(self):
+        base = _momento(2026, 3, 10, 12, 0)
+        self._todo(self.user, self.cliente, base)
+        eventos = self.api.get('/api/staff/actividad/').data['results']
+        for evento in eventos:
+            self.assertEqual(evento['cliente']['id'], self.cliente.id)
+            self.assertEqual(evento['cliente']['numero_cliente'], '00040')
+
+    def test_resumen_del_dia_en_hora_de_argentina(self):
+        # 20:59 y 23:59 del 10/03; 21:30 del 09/03 (día anterior) y un staff.
+        self._ingreso(self.user, _momento(2026, 3, 10, 20, 59))
+        self._ingreso(self.user, _momento(2026, 3, 10, 23, 59))
+        self._ingreso(self.user, _momento(2026, 3, 9, 21, 30))
+        self._ingreso(self.staff, _momento(2026, 3, 10, 12, 0))
+        self._descarga(self.user, _momento(2026, 3, 10, 21, 30))
+        self._descarga(self.staff, _momento(2026, 3, 10, 12, 0))
+
+        data = self.api.get('/api/staff/actividad/resumen/', {'dia': '2026-03-10'}).data
+        self.assertEqual(data['dia'], '2026-03-10')
+        self.assertEqual(data['clientes'], 1)
+        self.assertEqual(data['ingresos'], 2)
+        self.assertEqual(data['descargas'], 1)
+
+    def test_resumen_sin_actividad_y_dia_invalido(self):
+        data = self.api.get(
+            '/api/staff/actividad/resumen/', {'dia': '2026-03-10'}).data
+        self.assertEqual(data, {'dia': '2026-03-10', 'clientes': 0, 'ingresos': 0, 'descargas': 0})
+        self.assertEqual(
+            self.api.get('/api/staff/actividad/resumen/', {'dia': '2026-13-01'}).status_code, 400)

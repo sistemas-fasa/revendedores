@@ -12,6 +12,10 @@
         <li v-for="evento in grupo.eventos" :key="evento.id" class="evento">
           <span class="evento__hora">{{ hora(evento.fecha_hora) }}</span>
           <div class="min-w-0">
+            <p v-if="mostrarCliente && evento.cliente" class="evento__cliente">
+              <RouterLink :to="`/staff/clientes/${evento.cliente.id}`">{{ evento.cliente.nombre }}</RouterLink>
+              <span v-if="evento.cliente.numero_cliente"> · N° {{ evento.cliente.numero_cliente }}</span>
+            </p>
             <p class="evento__titulo">{{ evento.titulo }}</p>
             <p v-if="evento.detalle" class="evento__detalle">{{ evento.detalle }}</p>
           </div>
@@ -31,20 +35,19 @@
 </template>
 
 <script setup>
+import { formatHora } from '@/utils/staff'
+
 defineProps({
   grupos: { type: Array, default: () => [] },
   cargando: { type: Boolean, default: false },
   error: { type: String, default: '' },
   hayMas: { type: Boolean, default: false },
+  mostrarCliente: { type: Boolean, default: false },
 })
 
 defineEmits(['ver-mas'])
 
-const hora = (fecha) => {
-  const momento = new Date(fecha)
-  if (Number.isNaN(momento.getTime())) return ''
-  return momento.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
-}
+const hora = (fecha) => formatHora(fecha)
 
 const etiquetaTipo = (evento) => {
   if (evento.tipo === 'ingreso') return 'Ingreso'
@@ -71,6 +74,11 @@ const claseTipo = (evento) => {
   background: var(--color-surface);
 }
 .evento__hora { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--color-text-muted); padding-top: 2px; }
+.evento__cliente { font-size: 12px; font-weight: 700; color: var(--color-text-muted); overflow-wrap: anywhere; }
+.evento__cliente a { position: relative; display: inline-block; color: var(--color-accent); text-decoration: underline; text-underline-offset: 2px; }
+/* Área táctil de 44 px sin agrandar la fila: 15 px de texto + 15 px arriba y abajo. */
+.evento__cliente a::after { content: ''; position: absolute; inset: -15px 0; }
+.evento__cliente a:hover { text-decoration-thickness: 2px; }
 .evento__titulo { font-size: 14px; font-weight: 600; color: var(--color-text); overflow-wrap: anywhere; }
 .evento__detalle { font-size: 12px; color: var(--color-text-muted); }
 .evento__tipo { border: 1px solid; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 700; white-space: nowrap; }

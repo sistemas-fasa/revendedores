@@ -25,20 +25,31 @@ test('el menú principal tiene las tres opciones del cliente con sus rutas', () 
   )
 })
 
-test('el menú de administración reúne los diez enlaces de staff con sus textos', () => {
-  assert.equal(menuAdministracion.length, 10)
+test('el menú de administración reúne los enlaces de staff con sus textos', () => {
+  assert.equal(menuAdministracion.length, 12)
 
   const porRuta = new Map(menuAdministracion.map((item) => [item.to, item.label]))
   assert.equal(porRuta.get('/staff/pedidos'), 'Pedidos')
   assert.equal(porRuta.get('/staff/clientes'), 'Clientes')
+  assert.equal(porRuta.get('/staff/actividad'), 'Actividad')
+  assert.equal(porRuta.get('/staff/estadisticas'), 'Estadísticas')
   assert.equal(porRuta.get('/dashboard'), 'Resumen de cuenta')
-  assert.equal(porRuta.get('/staff-dashboard'), 'Panel de Staff')
+  assert.equal(porRuta.get('/staff-dashboard'), 'Panel anterior')
   assert.equal(porRuta.get('/staff/destacados'), 'Destacados Avenida')
   assert.equal(porRuta.get('/staff/ocultos'), 'Ocultos en Web')
   assert.equal(porRuta.get('/staff-carritos'), 'Carritos de Clientes')
   assert.equal(porRuta.get('/staff/tracking'), 'Tracking')
   assert.equal(porRuta.get('/bot-test'), 'Bot de Prueba')
   assert.equal(porRuta.get('/staff/bot-report'), 'Reporte Bot')
+})
+
+test('el menú de administración arranca con Pedidos, Clientes, Actividad y Estadísticas y el panel anterior queda último', () => {
+  assert.deepEqual(
+    menuAdministracion.slice(0, 4).map((item) => item.label),
+    ['Pedidos', 'Clientes', 'Actividad', 'Estadísticas']
+  )
+  assert.equal(menuAdministracion.at(-1).label, 'Panel anterior')
+  assert.equal(menuAdministracion.at(-1).to, '/staff-dashboard')
 })
 
 test('seccionActiva marca comprar en productos, carrito y revisión', () => {

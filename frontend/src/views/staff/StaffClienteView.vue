@@ -85,6 +85,7 @@
               <span class="fila-pedido__fecha text-gray-600">{{ formatDateTime(pedido.fecha_creacion) }}</span>
               <span class="fila-pedido__estado rounded-full border px-2 py-0.5 text-xs font-bold" :class="claseEstado(pedido.estado)">{{ textoEstado(pedido.estado) }}</span>
               <span class="fila-pedido__total font-semibold text-gray-900">$ {{ formatearMoneda(pedido.total) }}</span>
+              <span v-if="textoCantidadNotas(pedido.notas_cantidad)" class="fila-pedido__notas">{{ textoCantidadNotas(pedido.notas_cantidad) }}</span>
             </li>
           </ul>
         </div>
@@ -134,7 +135,7 @@ import Swal from 'sweetalert2'
 import api from '@/services/api'
 import Toast from '@/utils/toast'
 import { useAuthStore } from '@/stores/auth'
-import { agruparActividadPorDia, armarParametrosActividad, claseEstado, formatDateTime, formatearMoneda, textoEstado } from '@/utils/staff'
+import { agruparActividadPorDia, armarParametrosActividad, claseEstado, formatDateTime, formatearMoneda, textoCantidadNotas, textoEstado } from '@/utils/staff'
 import ActividadLista from '@/components/staff/ActividadLista.vue'
 import ClienteForm from '@/components/staff/ClienteForm.vue'
 
@@ -307,6 +308,7 @@ onMounted(cargarFicha)
 .fila-pedido { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 8px 0; }
 .fila-pedido__estado { justify-self: start; white-space: nowrap; }
 .fila-pedido__total { justify-self: end; }
+.fila-pedido__notas { justify-self: start; border: 1px solid var(--color-blue-200); border-radius: 999px; padding: 0 8px; font-size: 11px; font-weight: 700; color: var(--color-blue-800); background: var(--color-blue-100); white-space: nowrap; }
 
 @media (min-width: 640px) {
   .fila-pedido { grid-template-columns: 80px 170px 190px minmax(0, 1fr); }
