@@ -377,6 +377,31 @@ class PedidoItem(models.Model):
         return f"{self.cantidad} x {self.articulo.nombre} en Pedido #{self.pedido.id}"        
 
 
+class SugerenciaAgregada(models.Model):
+    """Producto que el cliente sumó al pedido desde una sugerencia del portal."""
+    ORIGEN_CHOICES = [
+        ('comprar', 'Te puede faltar'),
+        ('pedido', 'Antes de enviar'),
+        ('relacionado', 'Otros clientes también llevaron'),
+    ]
+
+    usuario = models.ForeignKey(User, on_delete=models.CASCADE, related_name='sugerencias_agregadas')
+    cliente = models.ForeignKey(Cliente, on_delete=models.SET_NULL, null=True, blank=True)
+    articulo = models.ForeignKey(Articulos, on_delete=models.CASCADE, related_name='sugerencias_agregadas')
+    origen = models.CharField(max_length=12, choices=ORIGEN_CHOICES)
+    cantidad = models.DecimalField(max_digits=12, decimal_places=3)
+    creada = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Sugerencia agregada'
+        verbose_name_plural = 'Sugerencias agregadas'
+        ordering = ['-creada']
+        indexes = [models.Index(fields=['creada'], name='idx_sugerencia_creada')]
+
+    def __str__(self):
+        return f"{self.usuario.username} - {self.articulo_id} - {self.origen}"
+
+
 class PedidoNota(models.Model):
     """Nota interna del staff sobre un pedido. No se edita ni se borra."""
     pedido = models.ForeignKey(Pedido, on_delete=models.CASCADE, related_name='notas_internas')

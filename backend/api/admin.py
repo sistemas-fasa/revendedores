@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import BonificacionCliente, Cliente, FormaPago, Localidades, Articulos, ArticuloDestacado, ArticuloOculto, ExportEvent, LinkOpen, OfertaEnviada, PedidoNota, ProductoAbierto
+from .models import BonificacionCliente, Cliente, FormaPago, Localidades, Articulos, ArticuloDestacado, ArticuloOculto, ExportEvent, LinkOpen, OfertaEnviada, PedidoNota, ProductoAbierto, SugerenciaAgregada
 
 # Register your models here.
 
@@ -113,3 +113,23 @@ class PedidoNotaAdmin(admin.ModelAdmin):
 
 
 admin.site.register(PedidoNota, PedidoNotaAdmin)
+
+
+class SugerenciaAgregadaAdmin(admin.ModelAdmin):
+    """Solo lectura: lo registra el portal cuando el cliente suma una sugerencia."""
+    list_display = ('creada', 'cliente', 'usuario', 'articulo', 'cantidad', 'origen')
+    list_filter = ('origen', 'creada')
+    search_fields = ('cliente__nombre', 'cliente__numero_cliente', 'articulo__clave', 'articulo__nombre')
+    list_select_related = ('cliente', 'usuario', 'articulo')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+admin.site.register(SugerenciaAgregada, SugerenciaAgregadaAdmin)
