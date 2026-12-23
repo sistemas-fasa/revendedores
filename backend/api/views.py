@@ -963,6 +963,38 @@ def sugerencias_reposicion(request):
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
+def sugerencias_para_vos(request):
+    """Para vos: reposición, afines y ofertas en una sola lista."""
+    from .services.para_vos import sugerencias_para_vos as buscar
+
+    cliente = Cliente.objects.filter(user=request.user).first()
+    if cliente is None:
+        return Response({'results': []})
+    contexto = {'request': request}
+    resultados = []
+    for articulo, datos in buscar(cliente, filtrar=excluir_ocultos):
+        fila = {
+            'articulo': ArticuloSerializer(articulo, context=contexto).data,
+            'cantidad': float(datos['cantidad']),
+            'motivo': datos['motivo'],
+        }
+        if datos['motivo'] == 'reposicion':
+            fila.update({
+                'cada_dias': datos['cada_dias'],
+                'dias_desde': datos['dias_desde'],
+                'ultima_compra': datos['ultima_compra'].isoformat(),
+            })
+        elif datos['motivo'] == 'afin':
+            fila['porque'] = datos['porque']
+        elif datos['motivo'] == 'oferta':
+            fila['vencimiento_oferta'] = (
+                articulo.vencimiento_oferta.isoformat() if articulo.vencimiento_oferta else None)
+        resultados.append(fila)
+    return Response({'results': resultados})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
 def sugerencias_relacionadas(request):
     """Lo que otros clientes llevaron junto con el producto que se está mirando."""
     from .services.reposicion import sugerencias_relacionadas as buscar

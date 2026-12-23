@@ -1367,11 +1367,11 @@ onUnmounted(() => {
           <PromoAniversario variant="side" />
         </div>
 
-        <!-- Lo que ya le tocaría reponer (se carga cuando están las condiciones) -->
+        <!-- Para vos: reposición, afines y ofertas (se carga cuando están las condiciones) -->
         <SugerenciasCompra
           v-if="giroSugerencia >= 0"
           origen="comprar"
-          titulo="Te puede faltar"
+          titulo="Para vos"
           :compacto="sugerenciaCompacta"
           :giro="giroSugerencia"
           :modalidad="modalidad"

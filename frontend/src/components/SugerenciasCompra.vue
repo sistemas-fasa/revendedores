@@ -14,7 +14,13 @@
         <div class="sugerencias__datos">
           <p class="sugerencias__nombre">{{ fila.articulo.nombre }}</p>
           <p class="sugerencias__meta">Clave {{ fila.articulo.clave }} · {{ fila.articulo.unidad }}</p>
-          <p v-if="textoMotivo(fila)" class="sugerencias__meta">{{ textoMotivo(fila) }}</p>
+          <p v-if="textoMotivo(fila)" class="sugerencias__meta">
+            <span
+              v-if="fila.motivo === 'oferta'"
+              class="inline-flex max-w-full items-center rounded-full border border-green-200 bg-green-50 px-1.5 text-[11px] font-bold leading-snug text-green-800"
+            >{{ textoMotivo(fila) }}</span>
+            <span v-else>{{ textoMotivo(fila) }}</span>
+          </p>
         </div>
         <p class="sugerencias__precio">{{ precioTexto(fila) }}</p>
         <button
@@ -45,11 +51,13 @@ import { cart } from '@/services/cart'
 import { useAuthStore } from '@/stores/auth'
 import Toast from '@/utils/toast'
 import {
-  FILAS_INICIALES, FILAS_INICIALES_CELULAR, estanOcultas, filasVisibles, ocultarSugerencias, textoCantidad, textoMotivo,
+  FILAS_INICIALES, FILAS_INICIALES_CELULAR, estanOcultas, filasVisibles, ocultarSugerencias, origenRegistro,
+  textoCantidad, textoMotivo,
 } from '@/utils/sugerencias.js'
 
 const props = defineProps({
-  // 'comprar' y 'pedido': reposición. 'relacionado': lo que se vende junto con `clave`.
+  // 'comprar': "Para vos" (reposición, afines y ofertas). 'pedido': reposición.
+  // 'relacionado': lo que se vende junto con `clave`.
   origen: { type: String, required: true },
   titulo: { type: String, required: true },
   clave: { type: String, default: '' },
@@ -107,7 +115,9 @@ const cargar = async () => {
   try {
     const { data } = props.origen === 'relacionado'
       ? await api.get('/api/sugerencias/relacionados/', { params: { clave: props.clave } })
-      : await api.get('/api/sugerencias/reposicion/')
+      : props.origen === 'comprar'
+        ? await api.get('/api/sugerencias/para-vos/')
+        : await api.get('/api/sugerencias/reposicion/')
     // Lo que ya está en el pedido no hace falta ofrecerlo.
     sugerencias.value = (data.results || []).filter((s) => !enPedido(s.articulo.clave))
     await cargarPrecios()
@@ -125,7 +135,7 @@ const agregar = async (fila) => {
     if (enPedido(articulo.clave)) return
     cart.add({ ...articulo, precio_lista: precio, mostrar_precio: true }, cantidad)
     Toast.show(`${articulo.nombre}: ${textoCantidad(articulo, cantidad)} agregado en el pedido`, 'success', 2500)
-    api.post('/api/sugerencias/agregada/', { clave: articulo.clave, origen: props.origen, cantidad }).catch(() => {})
+    api.post('/api/sugerencias/agregada/', { clave: articulo.clave, origen: origenRegistro(fila, props.origen), cantidad }).catch(() => {})
     emit('agregado', articulo)
   } catch {
     Toast.show(`No se pudo agregar ${articulo.nombre}. Probá de nuevo.`, 'error', 3500)
@@ -156,7 +166,7 @@ onMounted(() => { if (!cerrada.value) cargar() })
 .sugerencias__foto img { width: 100%; height: 100%; object-fit: contain; padding: 2px; }
 .sugerencias__datos { grid-area: datos; min-width: 0; }
 .sugerencias__nombre { overflow-wrap: anywhere; font-size: 14px; font-weight: 700; line-height: 1.25; color: var(--color-text); }
-.sugerencias__meta { font-size: 12px; line-height: 1.35; color: var(--color-text-strong); }
+.sugerencias__meta { overflow-wrap: anywhere; font-size: 12px; line-height: 1.35; color: var(--color-text-strong); }
 .sugerencias__precio { grid-area: precio; font-size: 14px; font-weight: 800; white-space: nowrap; color: var(--color-text); }
 .sugerencias__agregar { grid-area: boton; min-height: 44px; min-width: 112px; border: 1px solid var(--color-border-strong, var(--color-border)); border-radius: 8px; background: var(--color-surface); padding: 0 12px; font-size: 13px; font-weight: 800; color: var(--color-text); }
 .sugerencias__agregar:hover:not(:disabled) { border-color: var(--color-accent); }
