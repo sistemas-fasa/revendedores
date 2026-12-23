@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import BonificacionCliente, Cliente, FormaPago, Localidades, Articulos, ArticuloDestacado, ArticuloOculto, ExportEvent, LinkOpen, OfertaEnviada, PedidoNota, ProductoAbierto, SugerenciaAgregada
+from .models import BonificacionCliente, Cliente, FormaPago, Localidades, Articulos, ArticuloDestacado, ArticuloOculto, ExportEvent, LinkOpen, OfertaEnviada, PedidoNota, ProductoAbierto, SolicitudActivacion, SugerenciaAgregada
 
 # Register your models here.
 
@@ -133,3 +133,27 @@ class SugerenciaAgregadaAdmin(admin.ModelAdmin):
 
 
 admin.site.register(SugerenciaAgregada, SugerenciaAgregadaAdmin)
+
+
+class SolicitudActivacionAdmin(admin.ModelAdmin):
+    """Solo lectura. Nunca muestra el hash ni el salt del código."""
+
+    list_display = ('numero_cliente', 'email', 'whatsapp', 'canal_email_estado',
+                    'canal_whatsapp_estado', 'intentos', 'intentos_documento',
+                    'envios', 'bloqueada_hasta', 'consumida_at', 'actualizada_at')
+    list_filter = ('canal_email_estado', 'canal_whatsapp_estado', 'consumida_at')
+    search_fields = ('numero_cliente',)
+    ordering = ('-actualizada_at',)
+    exclude = ('codigo_hash', 'salt')
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+admin.site.register(SolicitudActivacion, SolicitudActivacionAdmin)

@@ -226,6 +226,9 @@ EMPRESA_ID = config('EMPRESA_ID', default=1, cast=int)
 # Fuente de cuenta corriente por entorno: `default` en producción, `fasa` en staging.
 ACCOUNTING_DB_ALIAS = config('ACCOUNTING_DB_ALIAS', default='default')
 
+# Base del padrón de clientes del ERP (tabla `clientes`, solo lectura).
+ERP_CLIENTES_DB_ALIAS = config('ERP_CLIENTES_DB_ALIAS', default='fasa')
+
 # Credenciales exclusivamente backend para la integración de impresión ERP.
 ERP_DOCUMENT_RENDER_URL = config('ERP_DOCUMENT_RENDER_URL', default='')
 ERP_DOCUMENT_API_TOKEN = config('ERP_DOCUMENT_API_TOKEN', default='')
