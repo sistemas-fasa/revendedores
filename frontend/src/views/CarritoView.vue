@@ -80,6 +80,17 @@
             </div>
           </section>
 
+          <SugerenciasCompra
+            v-if="condicionesListas"
+            origen="pedido"
+            titulo="¿Te olvidás de algo?"
+            :bloqueado="enviando"
+            :modalidad="modalidad"
+            :con-impuestos="conImpuestos"
+            :condicion-pago="condicionPago"
+            @agregado="alAgregarSugerencia"
+          />
+
           <section class="ui-panel condiciones-panel p-4 sm:p-5" aria-labelledby="condiciones-titulo">
             <h2 id="condiciones-titulo" class="text-lg font-black text-gray-950">Condiciones del pedido</h2>
 
@@ -255,6 +266,7 @@ import ActionButton from '@/components/ui/ActionButton.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import PageHeader from '@/components/ui/PageHeader.vue'
 import PedidoItemRow from '@/components/PedidoItemRow.vue'
+import SugerenciasCompra from '@/components/SugerenciasCompra.vue'
 
 const router = useRouter()
 
@@ -453,6 +465,11 @@ const quitar = (item) => {
   cart.remove(item.articulo.clave)
   // Quitar un producto durante una actualización la repite, sin mostrar error.
   if (repetir && cart.items.length > 0) pedirPrecios()
+}
+
+// Si había una actualización de precios en curso, el pedido cambió y se repite.
+const alAgregarSugerencia = () => {
+  if (estadoPrecios.value.actualizando || estadoPrecios.value.error) pedirPrecios()
 }
 
 const pesoTexto = computed(() => formateadorPeso.format(

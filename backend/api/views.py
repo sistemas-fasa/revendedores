@@ -938,6 +938,81 @@ def consultar_precio(request):
         }, status=500)
 
 
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def sugerencias_reposicion(request):
+    """Lo que el cliente compra seguido y ya le tocaría reponer."""
+    from .services.reposicion import sugerencias_reposicion as buscar
+
+    cliente = Cliente.objects.filter(user=request.user).first()
+    if cliente is None:
+        return Response({'results': []})
+    contexto = {'request': request}
+    resultados = [
+        {
+            'articulo': ArticuloSerializer(articulo, context=contexto).data,
+            'cantidad': float(datos['cantidad']),
+            'cada_dias': datos['cada_dias'],
+            'dias_desde': datos['dias_desde'],
+            'ultima_compra': datos['ultima_compra'].isoformat(),
+        }
+        for articulo, datos in buscar(cliente, filtrar=excluir_ocultos)
+    ]
+    return Response({'results': resultados})
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def sugerencias_relacionadas(request):
+    """Lo que otros clientes llevaron junto con el producto que se está mirando."""
+    from .services.reposicion import sugerencias_relacionadas as buscar
+
+    # Una clave válida no supera los 12 caracteres: no guardar cualquier texto en caché.
+    clave = str(request.query_params.get('clave') or '').strip()
+    if not clave or len(clave) > 12:
+        return Response({'error': 'clave no es válida'}, status=400)
+    contexto = {'request': request}
+    return Response({'results': [
+        {
+            'articulo': ArticuloSerializer(articulo, context=contexto).data,
+            'cantidad': float(cantidad),
+        }
+        for articulo, cantidad in buscar(clave, filtrar=excluir_ocultos)
+    ]})
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def registrar_sugerencia_agregada(request):
+    """Anota que se sumó al pedido algo sugerido, para medir si las sugerencias venden."""
+    from decimal import Decimal, InvalidOperation
+    from .models import SugerenciaAgregada
+
+    if request.user.is_staff:
+        return Response(status=status.HTTP_204_NO_CONTENT)
+    origen = str(request.data.get('origen') or '')
+    if origen not in dict(SugerenciaAgregada.ORIGEN_CHOICES):
+        return Response({'error': 'origen no es válido'}, status=400)
+    try:
+        cantidad = Decimal(str(request.data.get('cantidad')))
+        valida = cantidad.is_finite() and 0 < cantidad < 10 ** 9
+    except InvalidOperation:
+        valida = False
+    if not valida:
+        return Response({'error': 'cantidad no es válida'}, status=400)
+    articulo = Articulos.objects.filter(
+        clave=str(request.data.get('clave') or '').strip(),
+        empresa_id=settings.EMPRESA_ID, visible='S').first()
+    if articulo is None:
+        return Response({'error': 'Artículo no encontrado'}, status=404)
+    SugerenciaAgregada.objects.create(
+        usuario=request.user,
+        cliente=Cliente.objects.filter(user=request.user).first(),
+        articulo=articulo, origen=origen, cantidad=round(cantidad, 3),
+    )
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def consultar_precios_lote(request):
@@ -948,7 +1023,7 @@ def consultar_precios_lote(request):
     individual), salvo registrar=false (auto-carga masiva sin ensuciar el tracking).
     """
     try:
-        from .services.precios import calcular_precio_articulo
+        from .services.precios import calcular_precio_articulo, precios_base_para_lote
 
         data = request.data or {}
         raw = data.get('claves') or []
@@ -980,6 +1055,7 @@ def consultar_precios_lote(request):
 
         mapa = {a.clave: a for a in Articulos.objects.filter(
             clave__in=claves, empresa_id=settings.EMPRESA_ID)}
+        erp_precios = precios_base_para_lote()
         precios = {}
         consultas = []
         for clave in claves:
@@ -993,6 +1069,7 @@ def consultar_precios_lote(request):
                     modalidad=modalidad,
                     con_impuestos=con_impuestos,
                     condicion_pago_id=condicion_pago_id,
+                    erp_precios=erp_precios,
                 )
             except Exception:
                 logger.exception("Error calculando precio en lote para %s", clave)

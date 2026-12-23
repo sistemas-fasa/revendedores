@@ -13,6 +13,7 @@ import QuickLoadPanel from '@/components/QuickLoadPanel.vue';
 import OrderSidebar from '@/components/OrderSidebar.vue';
 import StockBadge from '@/components/StockBadge.vue';
 import ProductRow from '@/components/ProductRow.vue';
+import SugerenciasCompra from '@/components/SugerenciasCompra.vue'
 import ActionButton from '@/components/ui/ActionButton.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import LoadingState from '@/components/ui/LoadingState.vue'
@@ -428,6 +429,11 @@ const fetchArticulos = async () => {
 
     const fetchedArticulos = articulosResponse.data.results;
 
+    // Las filas son nuevas y vienen sin precio: hay que volver a pedirlos,
+    // también los ya vistos (si no, quedaban en "Cargando precio…").
+    versionLista += 1
+    preciosVistosSet.clear()
+
     // Marcar favoritos y precios disponibles (comportamiento normal)
     articulos.value = fetchedArticulos.map(art => ({
       ...art,
@@ -495,6 +501,7 @@ const toggleFavorite = async (articulo) => {
 // reales (agregar al pedido) vía logInteresPrecio, una vez por sesión.
 const preciosVistosSet = new Set()
 const colaPrecios = new Set()
+let versionLista = 0
 let flushPreciosTimer = null
 let flushPreciosRegistrar = false
 const INTERES_LOGUEADO_KEY = 'interes_logueado'
@@ -524,6 +531,7 @@ async function flushPreciosLote(registrar = false) {
   colaPrecios.clear()
   const claves = pendientes.filter((c) => necesitaPrecio(articulos.value.find((x) => x.clave === c)))
   if (!claves.length) return
+  const version = versionLista
   claves.forEach((c) => {
     const a = articulos.value.find((x) => x.clave === c)
     if (a) a.consultandoPrecio = true
@@ -536,6 +544,8 @@ async function flushPreciosLote(registrar = false) {
       post,
       new Promise((_, reject) => setTimeout(() => reject(new Error('timeout precios lote')), 20000)),
     ])
+    // Precios de un listado anterior (otra búsqueda o condición): no pisar.
+    if (version !== versionLista) return
     const precios = data.precios || {}
     claves.forEach((c) => {
       const a = articulos.value.find((x) => x.clave === c)
@@ -550,6 +560,7 @@ async function flushPreciosLote(registrar = false) {
       preciosVistosSet.add(c)
     })
   } catch (err) {
+    if (version !== versionLista) return
     console.error('Error al consultar precios en lote:', err)
     claves.forEach((c) => {
       const a = articulos.value.find((x) => x.clave === c)
@@ -1090,6 +1101,19 @@ watch(() => modalCarrito.value.peso, (newPeso, oldPeso) => {
 // === CARGA RÁPIDA DESDE TARJETAS ===
 const quickQuantities = ref({})
 
+// === SUGERENCIAS ===
+// Al buscar, filtrar o pasar de página se ofrece de a una y va rotando.
+const giroSugerencia = ref(-1)
+watch(articulos, () => { giroSugerencia.value += 1 })
+const sugerenciaCompacta = computed(() =>
+  Boolean(searchTerm.value) || Object.keys(filtrosActivos.value).length > 0 || currentPage.value > 1)
+// Producto que está mirando o acaba de agregar: debajo se ofrece lo relacionado.
+const claveMirada = ref('')
+const abrirDetalle = (art) => {
+  registrarProductoAbierto(art.clave, 'detalle')
+  claveMirada.value = art.clave
+}
+
 const getCartItem = (articulo) => cart.items.find(item => item.articulo.clave === articulo.clave)
 const isInCart = (articulo) => Boolean(getCartItem(articulo))
 
@@ -1138,6 +1162,7 @@ const quickAddToCart = (articulo) => {
   const next = { ...quickQuantities.value }
   delete next[articulo.clave]
   quickQuantities.value = next
+  claveMirada.value = articulo.clave
   showNotification(`${articulo.nombre}: ${cantidad} agregado${existing ? ' / actualizado' : ''} en el pedido`, 'success')
 }
 
@@ -1342,6 +1367,18 @@ onUnmounted(() => {
           <PromoAniversario variant="side" />
         </div>
 
+        <!-- Lo que ya le tocaría reponer (se carga cuando están las condiciones) -->
+        <SugerenciasCompra
+          v-if="giroSugerencia >= 0"
+          origen="comprar"
+          titulo="Te puede faltar"
+          :compacto="sugerenciaCompacta"
+          :giro="giroSugerencia"
+          :modalidad="modalidad"
+          :con-impuestos="conImpuestos"
+          :condicion-pago="condicionPago"
+        />
+
         <!-- Mensaje de error -->
         <div v-if="error" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-800" role="alert">
           {{ error }}
@@ -1364,13 +1401,23 @@ onUnmounted(() => {
               :cantidad="getQuickQuantity(art)"
               :en-pedido="getCartItem(art)?.cantidad ?? null"
               @open-image="openImageModal(art)"
-              @open-detail="registrarProductoAbierto(art.clave, 'detalle')"
+              @open-detail="abrirDetalle(art)"
               @toggle-favorite="toggleFavorite(art)"
               @decrement="decrementQuickQuantity(art)"
               @increment="incrementQuickQuantity(art)"
               @set-cantidad="setQuickQuantity(art, $event)"
               @retry-price="reintentarPrecio(art)"
               @add="quickAddToCart(art)"
+            />
+            <SugerenciasCompra
+              v-if="claveMirada === art.clave"
+              origen="relacionado"
+              titulo="Otros clientes también llevaron"
+              :clave="art.clave"
+              :modalidad="modalidad"
+              :con-impuestos="conImpuestos"
+              :condicion-pago="condicionPago"
+              @cerrar="claveMirada = ''"
             />
           </li>
         </ul>

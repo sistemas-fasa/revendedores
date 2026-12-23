@@ -249,6 +249,19 @@ def _precios_base_erp():
     return cache.get_or_set(_ERP_PRECIOS_ARTICULO_CACHE_KEY, cargar, timeout=300)
 
 
+def precios_base_para_lote():
+    """Bases del ERP para calcular muchos precios seguidos.
+
+    Leerlas de la caché copia la tabla completa (~0,2 s): conviene hacerlo una
+    vez por pedido y no una por artículo. Si falla devuelve None y cada
+    artículo las busca por su cuenta, como antes.
+    """
+    try:
+        return _precios_base_erp()
+    except Exception:
+        return None
+
+
 def calcular_precio_articulo(
     *,
     articulo,

@@ -13,7 +13,7 @@ from django.db.models import Count
 from .models import Articulos, Cliente, FormaPago, Favorito, ArticuloDestacado, ArticuloOculto, Busqueda, Pedido, PedidoItem, ExportEvent
 from .constants import CLAVE_LEN_THRESHOLD
 from .services.cantidades import validar_cantidad_articulo
-from .services.precios import calcular_precio_articulo
+from .services.precios import calcular_precio_articulo, precios_base_para_lote
 from django.conf import settings
 
 class PedidoItemSerializer(serializers.ModelSerializer):
@@ -400,7 +400,11 @@ class ArticuloSerializer(BaseSerializer):
             cliente = request.user.cliente
             forma_pago_id = self.context.get('condicion_pago') or '00'
             forma_pago = FormaPago.objects.get(id=forma_pago_id)
+            # Una sola lectura por pedido: el contexto se comparte en la lista.
+            if '_erp_precios' not in self.context:
+                self.context['_erp_precios'] = precios_base_para_lote()
             return calcular_precio_articulo(
+                erp_precios=self.context['_erp_precios'],
                 articulo=obj,
                 cliente=cliente,
                 modalidad=self.context.get('modalidad', 'retira'),
