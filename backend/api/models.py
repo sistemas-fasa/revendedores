@@ -383,6 +383,8 @@ class SugerenciaAgregada(models.Model):
         ('comprar', 'Te puede faltar'),
         ('pedido', 'Antes de enviar'),
         ('relacionado', 'Otros clientes también llevaron'),
+        ('afin', 'Va con lo que llevás'),
+        ('oferta', 'Oferta'),
     ]
 
     usuario = models.ForeignKey(User, on_delete=models.CASCADE, related_name='sugerencias_agregadas')

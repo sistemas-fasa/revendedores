@@ -64,6 +64,15 @@ SQL_RELACIONADOS = """
 MINIMO_VENTAS_JUNTAS = 3
 MAXIMO_RELACIONADOS = 3
 
+# Los servicios no se ofrecen: no tienen stock ni se llevan. Se reconocen por
+# el prefijo de su clave o porque FASA los marca como no físicos.
+PREFIJO_NO_FISICO = 'R000'
+SQL_NO_FISICOS = """
+    SELECT /*+ MAX_EXECUTION_TIME(3000) */ CLAVE
+    FROM articulo
+    WHERE FISICO = 'N'
+"""
+
 
 def leer_compras(numero_cliente, desde):
     """Compras facturadas: lista de (clave, fecha, cantidad)."""
@@ -71,6 +80,40 @@ def leer_compras(numero_cliente, desde):
         # CODIGO F, FS…: facturas. Las C son notas de crédito y las D, de débito.
         cursor.execute(SQL_COMPRAS, [numero_cliente, settings.EMPRESA_ID, 'F%', desde])
         return [(str(c or '').strip(), f, q) for c, f, q in cursor.fetchall()]
+
+
+def leer_no_fisicos():
+    """Claves de los artículos no físicos (servicios) de FASA, sin espacios."""
+    with connections['fasa'].cursor() as cursor:
+        cursor.execute(SQL_NO_FISICOS)
+        return {str(clave or '').strip() for clave, in cursor.fetchall()} - {''}
+
+
+def claves_no_fisicas():
+    """Servicios marcados en FASA, cacheados.
+
+    Si FASA falla se sigue solo con el prefijo ``R000``: el portal no se rompe.
+    """
+    clave_cache = f'no_fisicos:v1:{settings.EMPRESA_ID}'
+    claves = cache.get(clave_cache)
+    if claves is None:
+        try:
+            claves, segundos = leer_no_fisicos(), CACHE_SEGUNDOS
+        except Exception:
+            logger.exception('No se pudieron leer los artículos no físicos de FASA')
+            claves, segundos = set(), CACHE_SEGUNDOS_ERROR
+        cache.set(clave_cache, claves, segundos)
+    return claves
+
+
+def es_no_fisico(clave, no_fisicas=None):
+    """True si es un servicio: clave ``R000…`` o ``FISICO = 'N'`` en FASA."""
+    clave = str(clave or '').strip()
+    if clave.startswith(PREFIJO_NO_FISICO):
+        return True
+    if no_fisicas is None:
+        no_fisicas = claves_no_fisicas()
+    return clave in no_fisicas
 
 
 def _agrupar(movimientos):
@@ -84,15 +127,21 @@ def _agrupar(movimientos):
     return compras
 
 
+def _por_clave(compras, hoy):
+    """Compras agrupables por clave: {clave: [(fecha, cantidad)]} sin fechas futuras."""
+    por_clave = defaultdict(list)
+    for clave, fecha, cantidad in compras:
+        if clave and fecha and fecha <= hoy:
+            por_clave[clave].append((fecha, Decimal(str(cantidad))))
+    return por_clave
+
+
 def calcular_reposicion(compras, hoy):
     """Productos que ya tocaría reponer, primero los que más veces compró.
 
     Función pura: recibe (clave, fecha, cantidad) y no accede a la base.
     """
-    por_clave = defaultdict(list)
-    for clave, fecha, cantidad in compras:
-        if clave and fecha and fecha <= hoy:
-            por_clave[clave].append((fecha, Decimal(str(cantidad))))
+    por_clave = _por_clave(compras, hoy)
 
     candidatos = []
     for clave, movimientos in por_clave.items():
@@ -118,6 +167,19 @@ def calcular_reposicion(compras, hoy):
     return candidatos[:MAXIMO_CANDIDATOS]
 
 
+def calcular_habitos(compras, hoy):
+    """Artículos que el cliente compra, primero los que más compras agrupadas tienen.
+
+    Función pura, igual que ``calcular_reposicion``: sirve para armar los afines.
+    """
+    habitos = [
+        {'clave': clave, 'compras': len(_agrupar(movimientos))}
+        for clave, movimientos in _por_clave(compras, hoy).items()
+    ]
+    habitos.sort(key=lambda h: (-h['compras'], h['clave']))
+    return [h for h in habitos if h['compras']]
+
+
 def cantidad_disponible(articulo, cantidad):
     """Ajusta la cantidad a cajas completas y al stock. None si no alcanza."""
     stock = articulo.stock_efectivo if articulo.stock_efectivo is not None else articulo.stock
@@ -140,6 +202,11 @@ def cantidad_disponible(articulo, cantidad):
 
 def _ofrecibles(claves, filtrar=None):
     """Artículos que el cliente puede ver y pedir, por clave."""
+    no_fisicas = claves_no_fisicas()
+    claves = [str(c or '').strip() for c in claves]
+    claves = [c for c in claves if c and not es_no_fisico(c, no_fisicas)]
+    if not claves:
+        return {}
     articulos = Articulos.objects.filter(
         clave__in=claves, empresa_id=settings.EMPRESA_ID, visible='S',
     ).exclude(discontinuado='S')
@@ -148,19 +215,38 @@ def _ofrecibles(claves, filtrar=None):
     return {str(a.clave).strip(): a for a in articulos}
 
 
-def _candidatos(cliente, hoy):
-    clave_cache = f'reposicion:v1:{settings.EMPRESA_ID}:{cliente.numero_cliente}:{hoy.isoformat()}'
+def _datos(cliente, hoy):
+    """Candidatos de reposición y hábitos del cliente, cacheados juntos.
+
+    Una sola lectura de FASA por cliente y día: ``/para-vos/`` y ``/reposicion/``
+    comparten esta caché. La versión de la clave cambia porque ahora guarda un
+    diccionario en vez de la lista de candidatos.
+    """
+    clave_cache = f'reposicion:v2:{settings.EMPRESA_ID}:{cliente.numero_cliente}:{hoy.isoformat()}'
     guardados = cache.get(clave_cache)
     if guardados is not None:
         return guardados
     try:
         compras = leer_compras(cliente.numero_cliente, hoy - timedelta(days=MESES_HISTORIA * 30))
-        candidatos, segundos = calcular_reposicion(compras, hoy), CACHE_SEGUNDOS
+        datos = {
+            'candidatos': calcular_reposicion(compras, hoy),
+            'habitos': calcular_habitos(compras, hoy),
+        }
+        segundos = CACHE_SEGUNDOS
     except Exception:
         logger.exception('No se pudieron leer las compras para sugerir reposición')
-        candidatos, segundos = [], CACHE_SEGUNDOS_ERROR
-    cache.set(clave_cache, candidatos, segundos)
-    return candidatos
+        datos, segundos = {'candidatos': [], 'habitos': []}, CACHE_SEGUNDOS_ERROR
+    cache.set(clave_cache, datos, segundos)
+    return datos
+
+
+def pedido_posterior(pedidos, clave, ultima_compra):
+    """True si hay un pedido del portal con fecha igual o posterior a la última compra.
+
+    Un pedido anterior a la última factura ya quedó cubierto por la compra.
+    Función pura: ``pedidos`` es {clave: [fechas]}.
+    """
+    return any(fecha >= ultima_compra for fecha in pedidos.get(clave, ()))
 
 
 def sugerencias_reposicion(cliente, filtrar=None, hoy=None, limite=MAXIMO_RESULTADOS):
@@ -170,7 +256,7 @@ def sugerencias_reposicion(cliente, filtrar=None, hoy=None, limite=MAXIMO_RESULT
     catálogo (artículos ocultos), para no ofrecer algo que no se puede ver.
     """
     hoy = hoy or timezone.localdate()
-    candidatos = _candidatos(cliente, hoy)
+    candidatos = _datos(cliente, hoy)['candidatos']
     if not candidatos:
         return []
 
@@ -191,7 +277,7 @@ def sugerencias_reposicion(cliente, filtrar=None, hoy=None, limite=MAXIMO_RESULT
         articulo = por_clave.get(datos['clave'])
         if articulo is None:
             continue
-        if any(fecha >= datos['ultima_compra'] for fecha in pedidos[datos['clave']]):
+        if pedido_posterior(pedidos, datos['clave'], datos['ultima_compra']):
             continue
         cantidad = cantidad_disponible(articulo, datos['cantidad'])
         if cantidad is None:
