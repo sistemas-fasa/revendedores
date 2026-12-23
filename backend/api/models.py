@@ -184,6 +184,45 @@ class ActivacionOTP(models.Model):
         return f"OTP {self.cliente.numero_cliente} (expira {self.expira_at:%Y-%m-%d %H:%M})"
 
 
+class SolicitudActivacion(models.Model):
+    """Solicitud de activación por número de cliente (reemplaza a ActivacionOTP).
+
+    Una fila por número. Guarda el código hasheado (nunca en texto plano), los
+    contactos a los que se envió y el control de intentos de documento.
+    Ver docs/specs/activacion-cuenta-otp.md.
+    """
+
+    numero_cliente = models.CharField(max_length=5, unique=True)
+    email = models.CharField(max_length=254, blank=True, default='')
+    whatsapp = models.CharField(max_length=15, blank=True, default='')
+    codigo_hash = models.CharField(max_length=64, blank=True, default='')
+    salt = models.CharField(max_length=32, blank=True, default='')
+    expira_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    intentos = models.PositiveIntegerField(default=0)
+    ultimo_envio_at = models.DateTimeField(null=True, blank=True)
+    # Primer envío al contacto actual: la ventana de reenvío es de 24 h.
+    primer_envio_at = models.DateTimeField(null=True, blank=True)
+    # Inicio del período de envíos y cuántos códigos se mandaron en él (máximo 6).
+    periodo_envio_at = models.DateTimeField(null=True, blank=True)
+    envios = models.PositiveIntegerField(default=0)
+    canal_email_estado = models.CharField(max_length=12, default='PENDIENTE')
+    canal_whatsapp_estado = models.CharField(max_length=12, default='PENDIENTE')
+    whatsapp_message_id = models.CharField(max_length=100, blank=True, default='')
+    intentos_documento = models.PositiveIntegerField(default=0)
+    bloqueada_hasta = models.DateTimeField(null=True, blank=True)
+    consumida_at = models.DateTimeField(null=True, blank=True)
+    creada_at = models.DateTimeField(auto_now_add=True)
+    actualizada_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Solicitud de activación'
+        verbose_name_plural = 'Solicitudes de activación'
+        ordering = ['-actualizada_at']
+
+    def __str__(self):
+        return f'Solicitud {self.numero_cliente} (enviada {self.ultimo_envio_at:%Y-%m-%d %H:%M})' if self.ultimo_envio_at else f'Solicitud {self.numero_cliente}'
+
+
 class EmailPendiente(models.Model):
     """Fila de la cola centralizada de emails (base `fe`, tabla `emails_pendientes`).
 
