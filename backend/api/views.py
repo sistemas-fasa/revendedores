@@ -23,7 +23,7 @@ from django.http import HttpResponse, HttpResponseBadRequest
 from django.core import signing
 from django.urls import reverse
 from urllib.parse import quote
-from datetime import timedelta
+from datetime import datetime, timedelta
 from rest_framework.permissions import IsAuthenticated, IsAdminUser
 from rest_framework import filters
 
@@ -763,6 +763,19 @@ class ArticuloViewSet(BaseAppModelViewSet):
             queryset = excluir_ocultos(queryset)
             if pedidos_antes_q and pedidos_antes_q.lower() in ['1', 'true', 's']:
                 return queryset
+            personalizadas = getattr(self, '_personalizadas', None)
+            if personalizadas is not None:
+                if not personalizadas:
+                    # Sin When, el Case queda como constante y MySQL falla
+                    # ("Unknown column '0' in 'order clause'").
+                    return queryset.order_by('-es_destacado_avenida', 'clave')
+                posicion = Case(
+                    *[When(clave=clave, then=models.Value(indice))
+                      for indice, clave in enumerate(personalizadas)],
+                    default=models.Value(len(personalizadas)),
+                    output_field=models.IntegerField(),
+                )
+                return queryset.order_by('-es_destacado_avenida', posicion, 'clave')
             return queryset.order_by('-es_destacado_avenida', '-is_favorito', 'clave')
 
         # Para usuarios no autenticados, usar el queryset por defecto y aplicar el filtro si corresponde.
@@ -785,11 +798,56 @@ class ArticuloViewSet(BaseAppModelViewSet):
         qs = excluir_ocultos(qs)
         return qs.order_by('-es_destacado_avenida', 'clave')
 
+    def _quiere_lista_personalizada(self, request):
+        """Con personalizado=1, sesión y sin búsqueda, orden ni filtros del catálogo."""
+        if request.query_params.get('personalizado') != '1':
+            return False
+        if not request.user.is_authenticated:
+            return False
+        if (request.query_params.get('search') or '').strip():
+            return False
+        if (request.query_params.get('ordering') or '').strip():
+            return False
+        for nombre in ('favoritos', 'pedidos_antes', 'oferta', 'discontinuados'):
+            valor = str(request.query_params.get(nombre) or '').strip().lower()
+            if valor and valor not in ('0', 'false', 'no'):
+                return False
+        return True
+
+    def _corte_personalizado(self, request):
+        """Corte válido (ISO 8601 con zona, hasta 2 días atrás) o el momento actual."""
+        ahora = timezone.now()
+        valor = (request.query_params.get('corte') or '').strip()
+        if not valor:
+            return ahora
+        try:
+            corte = datetime.fromisoformat(valor)
+        except (TypeError, ValueError):
+            return ahora
+        if timezone.is_naive(corte) or corte > ahora:
+            return ahora
+        if ahora - corte > timedelta(days=2):
+            return ahora
+        return corte
+
     def list(self, request, *args, **kwargs):
         search_query = request.query_params.get('search', None)
         if search_query and request.user.is_authenticated:
             # Guardar la búsqueda
             Busqueda.objects.create(user=request.user, query=search_query)
+        self._personalizadas = None
+        if self._quiere_lista_personalizada(request):
+            try:
+                from .services.lista_personalizada import claves_personalizadas
+                corte = self._corte_personalizado(request)
+                cliente = Cliente.objects.filter(user=request.user).first()
+                hoy = timezone.localtime(corte).date()
+                self._personalizadas = claves_personalizadas(
+                    request.user, cliente, corte, filtrar=excluir_ocultos, hoy=hoy,
+                )
+            except Exception:
+                logger.exception('No se pudo calcular la lista personalizada de Comprar')
+                self._personalizadas = None
         return super().list(request, *args, **kwargs)
 
     def get_serializer_context(self):
