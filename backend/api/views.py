@@ -32,6 +32,7 @@ from .serializers import ArticuloSerializer, FormaPagoSerializer, FavoritoSerial
 from .constants import TIPOS_COMPROBANTE
 from .fechas import esta_vencido, formatear_fecha
 from .services.precios import _precios_base_erp, calcular_precio_articulo
+from .services.busquedas import registrar_busqueda
 from .services.erp_documents import (
     InvoiceFiscalError,
     InvoiceNotFound,
@@ -832,9 +833,14 @@ class ArticuloViewSet(BaseAppModelViewSet):
 
     def list(self, request, *args, **kwargs):
         search_query = request.query_params.get('search', None)
-        if search_query and request.user.is_authenticated:
-            # Guardar la búsqueda
-            Busqueda.objects.create(user=request.user, query=search_query)
+        pagina = request.query_params.get('page')
+        if (search_query and request.user.is_authenticated
+                and pagina in (None, '', '1')):
+            try:
+                registrar_busqueda(request.user, search_query)
+            except Exception:
+                logger.exception('No se pudo registrar la búsqueda')
+
         self._personalizadas = None
         if self._quiere_lista_personalizada(request):
             try:
