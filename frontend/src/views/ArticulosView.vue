@@ -21,6 +21,7 @@ import PromoAniversario from '@/components/PromoAniversario.vue'
 import { formatDate } from '@/utils/fechas.js'
 import { etiquetaConConteo } from '@/utils/menu.js'
 import { FILTROS_CATALOGO, filtroActivo, parametrosCatalogo } from '@/utils/filtrosCatalogo.js'
+import { parametrosListaPersonalizada } from '@/utils/listaPersonalizada.js'
 import { cajasPara, esM2, normalizarCantidad, pasoCantidad, restarPaso, sumarPaso } from '@/utils/cantidades'
 import { crearRegistrador } from '@/utils/productosAbiertos.js'
 import { useAuthStore } from '@/stores/auth'
@@ -98,6 +99,8 @@ const pageSizeOptions = [12, 24, 36, 48, 60, 72, 84, 96]
 // Blindaje de carrera entre pedidos de lista (ver fetchArticulos)
 let listAbort = null
 let listSeq = 0
+// Corte de la lista personalizada: el de la página 1 se conserva al paginar.
+let listCorte = null
 
 // Detectar si es escritorio
 const isDesktop = ref(window.innerWidth >= 768)
@@ -418,6 +421,17 @@ const fetchArticulos = async () => {
     // Filtros del catálogo (todos, pedidos antes, favoritos, ofertas,
     // discontinuados): el backend los combina entre sí y con la búsqueda.
     Object.assign(params, filtrosActivos.value)
+
+    // Con "Todos" y sin búsqueda, la lista se personaliza por cliente y día.
+    // El corte de la página 1 se conserva al paginar.
+    const personalizada = parametrosListaPersonalizada({
+      pagina: currentPage.value,
+      busqueda: searchQuery.value,
+      filtros: filtrosActivos.value,
+      corteAnterior: listCorte,
+    })
+    listCorte = personalizada.corte
+    Object.assign(params, personalizada.params)
 
     const responsePromise = api.get('/api/articulos/', { params, signal, timeout: 30000 });
 

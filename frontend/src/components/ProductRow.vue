@@ -429,8 +429,8 @@ const etiquetaBoton = computed(() => ETIQUETAS_BOTON[estado.value])
   font-size: 11px;
 }
 
-/* 640 px o más: una sola línea con columnas de ancho fijo (precio, cantidad, botón). */
-@container product-list (min-width: 640px) {
+/* 680 px o más: una sola línea con columnas de ancho fijo (precio, cantidad, botón). */
+@container product-list (min-width: 680px) {
   .product-row {
     padding: 6px 16px;
   }
@@ -465,11 +465,11 @@ const etiquetaBoton = computed(() => ETIQUETAS_BOTON[estado.value])
 }
 
 /*
-  Entre 640 y 719 px (notebook de 1366×768): columnas más angostas para que la
-  fila siga entrando en una línea. El nombre nunca se recorta: la medida o el
-  color suelen estar al final.
+  Entre 680 y 719 px: columnas más angostas para que la fila siga entrando en
+  una línea. El nombre nunca se recorta: la medida o el color suelen estar al
+  final.
 */
-@container product-list (min-width: 640px) and (max-width: 719px) {
+@container product-list (min-width: 680px) and (max-width: 719px) {
   .product-row__main {
     grid-template-columns: 64px minmax(0, 1fr) 104px 108px 108px;
     column-gap: 8px;
